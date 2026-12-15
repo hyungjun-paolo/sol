@@ -285,17 +285,24 @@
        if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.unmount==='function')window.__ACTIVE_GAME_MOD.unmount(cur);
       }
       
-      /* =====================================================================
-      8. BOOT  — load images, start
-         ===================================================================== */
-      function showMsg(s){const m=document.getElementById('msg');if(m){m.style.display='flex';m.textContent=s}}
-      window.addEventListener('error',e=>showMsg('뷰어를 불러오지 못했어요.\nSafari에서 링크로 다시 열어 주세요.\n('+(e.message||'오류')+')'));
-      window.addEventListener('unhandledrejection',e=>showMsg('뷰어를 불러오지 못했어요.\n('+((e.reason&&e.reason.message)||e.reason||'오류')+')'));
-      if(UI.loading){const m=document.getElementById('msg');if(m)m.textContent=UI.loading}
-      if(UI.coverLanguage){const s=document.querySelector('.clang span');if(s)s.textContent=UI.coverLanguage}
-      if(BOOK.title&&BOOK.title.en)document.title=fill(BOOK.title.en,'en');
-      setMode('ko');
-      const keys=Object.keys(ASSET);
-      Promise.all(keys.map(k=>new Promise(r=>{const im=new Image();im.onload=()=>{IMGS[k]=im;r()};im.onerror=()=>r();im.src=resolveAsset(ASSET[k])}))).then(()=>{relayout()});
-      if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('700 20px "Gowun Batang"'),document.fonts.ready]).then(()=>{clearTex();if(!busy&&!drag&&SCREENS.length)settle()}).catch(()=>{});
-      }
+/* =====================================================================
+8. BOOT  — load images, start
+   ===================================================================== */
+   function showMsg(s){const m=document.getElementById('msg');if(m){m.style.display='flex';m.textContent=s}}
+   window.addEventListener('error',e=>showMsg('뷰어를 불러오지 못했어요.\nSafari에서 링크로 다시 열어 주세요.\n('+(e.message||'오류')+')'));
+   window.addEventListener('unhandledrejection',e=>showMsg('뷰어를 불러오지 못했어요.\n('+((e.reason&&e.reason.message)||e.reason||'오류')+')'));
+   if(UI.loading){const m=document.getElementById('msg');if(m)m.textContent=UI.loading}
+   if(UI.coverLanguage){const s=document.querySelector('.clang span');if(s)s.textContent=UI.coverLanguage}
+   if(BOOK.title&&BOOK.title.en)document.title=fill(BOOK.title.en,'en');
+   setMode('ko');
+   const keys=Object.keys(ASSET);
+   const imgsReady=Promise.all(keys.map(k=>new Promise(r=>{const im=new Image();im.onload=()=>{IMGS[k]=im;r()};im.onerror=()=>r();im.src=resolveAsset(ASSET[k])})));
+   const fontReady=(document.fonts&&document.fonts.load)
+    ?Promise.all([document.fonts.load('700 24px "Gowun Batang"'),document.fonts.load('400 20px "Gowun Batang"'),document.fonts.ready]).catch(()=>{})
+    :Promise.resolve();
+   imgsReady.then(()=>{relayout()});
+   Promise.all([imgsReady,fontReady]).then(()=>{
+    if(W&&H){relayout()}
+    else{clearTex();if(!busy&&!drag&&SCREENS.length)settle()}
+   });
+   }
