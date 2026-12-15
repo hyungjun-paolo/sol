@@ -10,3 +10,8 @@
 - `games/game-registry.js`: 미니게임 이름과 모듈 팩토리를 연결하는 레지스트리
 - `data/book.json`: 스토리 문구(`ko`/`en`), 스프레드(`spreads`), 페이지(`pages`), 이미지 매핑(`assets`), 미니게임 좌표(`game`)
 - `images/`: 일러스트 및 미니게임 에셋 + 빈 페이지(`ifc`, `ibc`, `bc`)용 임시 이미지(`placeholder-*.webp`)
+
+## 빈 페이지 임시 이미지 교체 방법
+
+1. `ifc`(속표지), `ibc`(뒷속표지), `bc`(뒤표지)는 현재 `images/placeholder-*.webp`를 가리키고 있습니다.
+2. 실제 일러스트 파일이 준비되면 같은 파일명으로 덮어쓰거나, `data/book.json`의 `assets` 경로와 `pages`의 `image` / `placeholder` 값을 수정하세요.
