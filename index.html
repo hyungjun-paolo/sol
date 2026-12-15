@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>솔이의 치아마을 모험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="viewer/viewer.css">
+</head><body>
+<div id="app" class="is-cover">
+<canvas id="cv"></canvas><canvas id="gcv"></canvas>
+<div class="sr" id="sr" aria-live="polite"></div><div id="msg">책을 불러오는 중이에요…</div>
+<header><span id="label"></span><div><button id="lk" aria-pressed="true">한</button><button id="le" aria-pressed="false">EN</button></div></header>
+<div class="clang"><span>언어 · Language</span><div><button data-m="ko">한국어</button><button data-m="en">English</button></div></div>
+<div id="ghud"><span id="gcount"></span><button id="greset" aria-label="다시 하기">↻</button></div>
+<div id="gbanner"><p></p><button id="gcontinue"></button></div>
+<nav><button id="prev" aria-label="이전">‹</button><div id="bar"><i></i></div><button id="next" aria-label="다음">›</button></nav>
+</div>
+<script src="viewer/viewer.js"></script><script src="viewer/app.js"></script>
+</body></html>
