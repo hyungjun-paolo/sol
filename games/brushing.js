@@ -1,4 +1,4 @@
-/* 솔이의 치아마을 모험 — 양치 미니게임 모듈 (games/brushing.js) */
+/* 치아마을 모험 — 양치 미니게임 모듈 (games/brushing.js) */
 (function () {
   window.BOOK_GAMES = window.BOOK_GAMES || {};
 

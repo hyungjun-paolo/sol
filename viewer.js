@@ -1,4 +1,4 @@
-/* 솔이의 치아마을 모험 — 이북 뷰어 (data/book.json + images/ 를 읽어서 그려요)
+/* 이북 뷰어 (data/book.json + images/ 를 읽어서 그려요)
    뷰어 코드는 보통 수정할 필요가 없어요. 글은 data/book.json, 그림은 images/ 폴더를 바꾸세요. */
    window.startViewer=function(DATA){
       /* =====================================================================
