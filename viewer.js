@@ -1,4 +1,3 @@
-/* 솔이의 치아마을 모험 — 공통 이북 뷰어 (viewer.js) */
 /* 솔이의 치아마을 모험 — 이북 뷰어 (data/book.json + images/ 를 읽어서 그려요)
    뷰어 코드는 보통 수정할 필요가 없어요. 글은 data/book.json, 그림은 images/ 폴더를 바꾸세요. */
 window.startViewer=function(DATA){
@@ -210,7 +209,7 @@ function turn(dir){
  app.classList.add('busy');const T=makeTransition(cur,to);tex(cur);tex(to);
  anim(T,0,1,()=>{cur=to;settle();if(pendingTurns.length){const queued=pendingTurns.shift();turn(queued)}})
 }
-function setMode(m){if(activeGameMod&&typeof activeGameMod.onLangChange==='function')activeGameMod.onLangChange(m);mode=m;lk.setAttribute('aria-pressed',m=='ko');le.setAttribute('aria-pressed',m=='en');
+function setMode(m){if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.onLangChange==='function'){window.__ACTIVE_GAME_MOD.onLangChange(m)}mode=m;lk.setAttribute('aria-pressed',m=='ko');le.setAttribute('aria-pressed',m=='en');
  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));clearTex();if(!busy&&!drag&&SCREENS.length)settle();if(typeof G!=='undefined'&&G.live)updateHud()}
 function relayout(){W=app.clientWidth;H=app.clientHeight;DPR=Math.min(2,window.devicePixelRatio||1);if(W*H*DPR*DPR>3.5e6)DPR=Math.sqrt(3.5e6/(W*H));cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);gcv.width=cv.width;gcv.height=cv.height;
  const d=document.createElement('div');d.style.cssText='position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.append(d);const cs=getComputedStyle(d);SAFE=[parseFloat(cs.paddingTop)||0,parseFloat(cs.paddingBottom)||0];d.remove();
@@ -238,16 +237,14 @@ if(window.visualViewport)window.visualViewport.addEventListener('resize',relayou
 
 
 /* =====================================================================
-   7b. GAME MODULE BRIDGE — delegates minigames to games/game-registry.js
+   7b. GAME MODULE BRIDGE — delegates minigames to window.GAME_REGISTRY
    ===================================================================== */
 function dropTex(si){const o=texCache.get(si);if(o){if(glOK&&o.t)gl.deleteTexture(o.t);texCache.delete(si)}}
-let activeGameMod=null;
-function resolveGameKey(page){
- return (page&&page.gameId)||BOOK.minigame||'brushing';
-}
+function resolveGameKey(page){return (page&&page.gameId)||BOOK.minigame||'brushing'}
 function getGameModule(page){
  const key=resolveGameKey(page);
- if(!activeGameMod||activeGameMod._key!==key){
+ let mod=window.__ACTIVE_GAME_MOD;
+ if(!mod||mod._key!==key){
   const factory=window.GAME_REGISTRY&&window.GAME_REGISTRY[key];
   if(!factory)return null;
   const inst=factory({
@@ -270,9 +267,10 @@ function getGameModule(page){
    onDirtyScreen:dropTex,
    drawPageText
   });
-  activeGameMod=Object.assign(inst,{_key:key});
+  mod=Object.assign(inst,{_key:key});
+  window.__ACTIVE_GAME_MOD=mod;
  }
- return activeGameMod;
+ return mod;
 }
 function drawGameScreen(ctx,page){
  const mod=getGameModule(page);
@@ -286,9 +284,11 @@ function enterGame(page){
 }
 function leaveGame(){
  app.classList.remove('game-live');
- if(activeGameMod&&typeof activeGameMod.unmount==='function')activeGameMod.unmount(cur);
+ if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.unmount==='function')window.__ACTIVE_GAME_MOD.unmount(cur);
 }
-  — load images, start
+
+/* =====================================================================
+   8. BOOT  — load images, start
    ===================================================================== */
 function showMsg(s){const m=document.getElementById('msg');if(m){m.style.display='flex';m.textContent=s}}
 window.addEventListener('error',e=>showMsg('뷰어를 불러오지 못했어요.\nSafari에서 링크로 다시 열어 주세요.\n('+(e.message||'오류')+')'));

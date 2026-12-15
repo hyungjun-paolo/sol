@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sol's Tooth Town Adventure</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -71,6 +71,9 @@ nav button:disabled{opacity:.35;cursor:default}
     const res = await fetch('data/book.json', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const bookData = await res.json();
+    if (typeof window.startViewer !== 'function') {
+      throw new Error('window.startViewer is not a function');
+    }
     window.startViewer(bookData);
   } catch (err) {
     const m = document.getElementById('msg');
