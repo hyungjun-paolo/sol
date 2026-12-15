@@ -205,12 +205,12 @@ function turn(dir){
  if(drag)return;
  if(busy){if(pendingTurns.length<12)pendingTurns.push(dir);return}
  const to=cur+(dir=='next'?1:-1);if(to<0||to>=SCREENS.length)return;
- if(G.live)leaveGame();if(SCREENS[to].ids[0]==='game'&&to>cur)resetGame(true);
+ if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.isLive==='function'&&window.__ACTIVE_GAME_MOD.isLive())leaveGame();if(SCREENS[to].ids[0]==='game'&&to>cur&&window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.reset==='function')window.__ACTIVE_GAME_MOD.reset(true);
  app.classList.add('busy');const T=makeTransition(cur,to);tex(cur);tex(to);
  anim(T,0,1,()=>{cur=to;settle();if(pendingTurns.length){const queued=pendingTurns.shift();turn(queued)}})
 }
-function setMode(m){if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.onLangChange==='function'){window.__ACTIVE_GAME_MOD.onLangChange(m)}mode=m;lk.setAttribute('aria-pressed',m=='ko');le.setAttribute('aria-pressed',m=='en');
- document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));clearTex();if(!busy&&!drag&&SCREENS.length)settle();if(typeof G!=='undefined'&&G.live)updateHud()}
+function setMode(m){mode=m;lk.setAttribute('aria-pressed',m=='ko');le.setAttribute('aria-pressed',m=='en');
+ document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));clearTex();if(!busy&&!drag&&SCREENS.length)settle();if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.onLangChange==='function'){window.__ACTIVE_GAME_MOD.onLangChange(m)}}
 function relayout(){W=app.clientWidth;H=app.clientHeight;DPR=Math.min(2,window.devicePixelRatio||1);if(W*H*DPR*DPR>3.5e6)DPR=Math.sqrt(3.5e6/(W*H));cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);gcv.width=cv.width;gcv.height=cv.height;
  const d=document.createElement('div');d.style.cssText='position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.append(d);const cs=getComputedStyle(d);SAFE=[parseFloat(cs.paddingTop)||0,parseFloat(cs.paddingBottom)||0];d.remove();
  clearTex();LO=computeLayout();SCREENS=buildScreens(LO.two);cur=screenIndexOf(curId);if(!busy&&!drag)settle()}
@@ -225,7 +225,7 @@ app.addEventListener('pointerdown',e=>{if(busy||e.target===gcv||e.target.closest
 app.addEventListener('pointermove',e=>{if(!down||busy)return;const dx=e.clientX-x0,dy=e.clientY-y0;
  if(!drag){if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy))return;const dir=dx<0?'next':'prev',to=cur+(dir=='next'?1:-1);
   if(to<0||to>=SCREENS.length){down=false;return}
-  if(G.live)leaveGame();if(SCREENS[to].ids[0]==='game'&&to>cur)resetGame(true);
+  if(window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.isLive==='function'&&window.__ACTIVE_GAME_MOD.isLive())leaveGame();if(SCREENS[to].ids[0]==='game'&&to>cur&&window.__ACTIVE_GAME_MOD&&typeof window.__ACTIVE_GAME_MOD.reset==='function')window.__ACTIVE_GAME_MOD.reset(true);
   app.classList.add('busy');const T=makeTransition(cur,to);tex(cur);tex(to);drag={T,to,p:0};moved=true;try{app.setPointerCapture(e.pointerId)}catch(_){}}
  drag.p=Math.max(0,Math.min(1,Math.abs(dx)/(drag.T.leaf.w*.9)));drag.v=Math.abs(dx)/Math.max(1,performance.now()-t0d);renderT(drag.T,drag.p)});
 function endDrag(){if(!down)return;down=false;if(!drag)return;const d=drag;drag=null;

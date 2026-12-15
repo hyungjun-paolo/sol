@@ -416,6 +416,12 @@
     if (gnext) gnext.addEventListener('click', onNextClick);
 
     return {
+      isLive() {
+        return G.live;
+      },
+      reset(silent) {
+        resetGame(silent);
+      },
       mount(curScreenIndex) {
         ensureGame();
         if (G.live) return;
