@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sol's Tooth Town Adventure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F3EBDC;--ink:#3E3A34;--sage:#A8BCA0;--mute:#5f5a4f;--font:"Gowun Batang","Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;margin:0}
+html,body{height:100%;min-height:100%;margin:0;background:var(--paper);overscroll-behavior:none}
+@supports (height:100dvh){html,body{height:100dvh;min-height:100dvh}}
+body{color:var(--ink);font-family:var(--font);overflow:hidden}
+#app{position:relative;width:100%;height:100%;min-height:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+@supports (height:100dvh){#app{height:100dvh;min-height:100dvh}}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:pre-line}
+button{font:inherit;color:var(--ink);background:rgba(251,245,234,.88);border:0;border-radius:999px;padding:6px 11px;cursor:pointer;white-space:nowrap;box-shadow:0 1px 6px rgba(60,50,30,.15)}
+button[aria-pressed=true]{background:var(--sage)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+header{position:absolute;top:0;left:0;right:0;z-index:100;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 0;font-size:12px;pointer-events:none;transition:opacity .25s;gap:6px}
+header>*{pointer-events:auto}
+#label{background:rgba(251,245,234,.88);border-radius:999px;padding:5px 11px;white-space:nowrap;box-shadow:0 1px 6px rgba(60,50,30,.15)}
+header div{display:flex;gap:4px}
+nav{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:100;display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:opacity .25s}
+nav>*{pointer-events:auto}
+nav button{width:52px;height:52px;padding:0;font-size:22px}
+nav button:disabled{opacity:.35;cursor:default}
+#bar{width:min(40vw,220px);height:5px;border-radius:99px;background:rgba(62,58,52,.18);overflow:hidden;pointer-events:none}
+#bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:99px;transition:width .3s}
+.clang{position:absolute;z-index:50;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(251,245,234,.6);border-radius:20px;padding:10px 14px;text-align:center;font-size:12px;color:var(--mute);white-space:nowrap;transition:opacity .25s}
+.clang div{display:flex;gap:6px;margin-top:6px;justify-content:center}
+.is-cover header,.not-cover .clang{display:none}
+.busy .clang{visibility:hidden}
+#gcv{position:absolute;inset:0;width:100%;height:100%;z-index:40;pointer-events:none;touch-action:none}
+.game-live #gcv{pointer-events:auto}
+#ghud{position:absolute;z-index:120;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));display:none;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
+#ghud span{background:rgba(251,245,234,.92);border-radius:999px;padding:6px 12px;box-shadow:0 1px 6px rgba(60,50,30,.15)}
+#ghud button{width:34px;height:34px;padding:0;font-size:17px}
+.game-live #ghud{display:flex}
+#gbanner{position:absolute;z-index:120;left:50%;top:21%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:10px;background:rgba(251,245,234,.94);border-radius:22px;padding:16px 22px;text-align:center;box-shadow:0 6px 24px rgba(60,50,30,.22);font-size:17px;line-height:1.55;font-weight:700}
+#gbanner p{white-space:pre-line}
+#gbanner button{background:var(--sage);font-size:15px;padding:9px 18px}
+.busy #ghud,.busy #gbanner{visibility:hidden}
+.ui-off #ghud,.ui-off #gbanner{opacity:0;pointer-events:none}
+#msg{position:absolute;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;font-size:15px;line-height:1.7;color:var(--mute);white-space:pre-line;background:var(--paper)}
+.ui-off header,.ui-off nav,.ui-off .clang{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app" class="is-cover">
+<canvas id="cv"></canvas>
+<canvas id="gcv"></canvas>
+<div class="sr" id="sr" aria-live="polite"></div>
+<div id="msg">책을 불러오는 중이에요…</div>
+<header><span id="label"></span><div><button id="lk" aria-pressed="true">한</button><button id="le" aria-pressed="false">EN</button></div></header>
+<div class="clang"><span>언어 · Language</span><div><button data-m="ko">한국어</button><button data-m="en">English</button></div></div>
+<div id="ghud"><span id="gcount"></span><button id="greset" aria-label="다시 하기">↻</button></div>
+<div id="gbanner"><p id="gmsg"></p><button id="gnext"></button></div>
+<nav><button id="prev" aria-label="이전">‹</button><div id="bar"><i></i></div><button id="next" aria-label="다음">›</button></nav>
+</div>
+<script src="games/brushing.js"></script>
+<script src="games/game-registry.js"></script>
+<script src="viewer.js"></script>
+<script>
+(async function bootBook() {
+  try {
+    const res = await fetch('data/book.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const bookData = await res.json();
+    window.startViewer(bookData);
+  } catch (err) {
+    const m = document.getElementById('msg');
+    if (m) {
+      m.style.display = 'flex';
+      m.dataset.err = '1';
+      m.textContent = 'data/book.json을 불러오지 못했어요. 로컬 서버 또는 뷰어로 열어 주세요.\n(' + (err && err.message ? err.message : '오류') + ')';
+    }
+  }
+})();
+</script>
+</body>
+</html>
