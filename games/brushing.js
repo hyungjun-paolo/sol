@@ -104,10 +104,10 @@
       const { W, H } = getWH();
       if (lo.two) return g;
       const ga = g.w / Math.max(1, g.h);
-      const bw = Math.max(W * 1.35, H * ga * 0.72);
+      const bw = Math.max(W * 1.15, H * ga * 0.58);
       const bh = bw / ga;
-      const bx = W * 0.5 - bw * 0.58;
-      const by = (H - bh) * 0.5;
+      const bx = W * 0.5 - bw * 0.52;
+      const by = H * 0.5 - bh * 0.58;
       return { x: bx, y: by, w: bw, h: bh };
     }
 
