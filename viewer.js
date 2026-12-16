@@ -36,8 +36,7 @@
       function computeLayout(){
        const ca=(IMGS.cover&&IMGS.cover.naturalWidth/IMGS.cover.naturalHeight)||BOOK.coverAspect,two=W>=640&&W/H>=1.15,o={two,ca};
        o.stage={x:0,y:0,w:W,h:H};
-       {const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;if(two){let w=W,h=W/ga;if(h<H){h=H;w=H*ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}else{const w=W/.5,h=w/ga;o.game={x:-.46*w,y:(H-h)/2,w,h}}}
-       if(two){o.left={x:0,y:0,w:W/2,h:H};o.right={x:W/2,y:0,w:W/2,h:H};const ch=H,cw=Math.min(W,H*ca);o.center={x:(W-cw)/2,y:0,w:cw,h:ch}}
+      {const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;if(two){let w=W,h=W/ga;if(h<H){h=H;w=H*ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}else{let h=H,w=h*ga;if(w<W){w=W;h=W/ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}}
        else{o.page={x:0,y:0,w:W,h:H};o.center=o.page}
        return o}
       
