@@ -31,15 +31,16 @@
       /* =====================================================================
       3. LAYOUT ENGINE  — one page vs two-page spread, aspect-safe
          ===================================================================== */
-      function aspects(){const s=IMGS[BOOK.spreads[0].image],c=IMGS[PAGES[0].image];
-       return{page:s?s.naturalWidth/(2*s.naturalHeight):BOOK.pageAspect,cover:c?c.naturalWidth/c.naturalHeight:BOOK.coverAspect}}
-      function computeLayout(){
-       const ca=(IMGS.cover&&IMGS.cover.naturalWidth/IMGS.cover.naturalHeight)||BOOK.coverAspect,two=W>=640&&W/H>=1.15,o={two,ca};
-       o.stage={x:0,y:0,w:W,h:H};
-      {const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;if(two){let w=W,h=W/ga;if(h<H){h=H;w=H*ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}else{let h=H,w=h*ga;if(w<W){w=W;h=W/ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}}
-       else{o.page={x:0,y:0,w:W,h:H};o.center=o.page}
-       return o}
-      
+         function aspects(){const s=IMGS[BOOK.spreads[0].image],c=IMGS[PAGES[0].image];
+            return{page:s?s.naturalWidth/(2*s.naturalHeight):BOOK.pageAspect,cover:c?c.naturalWidth/c.naturalHeight:BOOK.coverAspect}}
+           function computeLayout(){
+            const ca=(IMGS.cover&&IMGS.cover.naturalWidth/IMGS.cover.naturalHeight)||BOOK.coverAspect,two=W>=640&&W/H>=1.15,o={two,ca};
+            o.stage={x:0,y:0,w:W,h:H};
+            const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;
+            if(two){let w=W,h=W/ga;if(h<H){h=H;w=H*ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}
+            else{let h=H,w=h*ga;if(w<W){w=W;h=W/ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}
+            o.page={x:0,y:0,w:W,h:H};o.center=o.page;
+            return o}
       /* =====================================================================
       4. NAVIGATION MODEL  — pages -> screens (1 page or 1 spread)
          ===================================================================== */

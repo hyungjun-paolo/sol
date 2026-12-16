@@ -98,8 +98,21 @@
       }
     }
 
+    function getBoardRect() {
+      const lo = getLO();
+      const g = lo.game;
+      const { W, H } = getWH();
+      if (lo.two) return g;
+      const ga = g.w / Math.max(1, g.h);
+      const bw = Math.max(W * 1.35, H * ga * 0.72);
+      const bh = bw / ga;
+      const bx = W * 0.5 - bw * 0.58;
+      const by = (H - bh) * 0.5;
+      return { x: bx, y: by, w: bw, h: bh };
+    }
+
     function mpos(m) {
-      const g = getLO().game;
+      const g = getBoardRect();
       return {
         x: g.x + m.cx * g.w,
         y: g.y + m.cy * g.h,
@@ -148,7 +161,7 @@
       ensureGame();
       const { W, H } = getWH();
       const DPR = window.devicePixelRatio || 1;
-      const g = getLO().game;
+      const g = getBoardRect();
       const im = IMGS.gbg;
       if (im) {
         if (g.y > 0.5 || g.y + g.h < H - 0.5) {
@@ -180,7 +193,7 @@
         }
       }
       const cw = Math.min(W, 680);
-      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H });
+      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: -Math.round(H * 0.06), w: cw, h: H });
     }
 
     function bubble(x, y, big) {
@@ -211,7 +224,7 @@
     }
 
     function scrub(dist) {
-      const g = getLO().game;
+      const g = getBoardRect();
       const rr = g.h * 0.03;
       let hit = false;
       for (const m of G.mons) {
@@ -240,7 +253,7 @@
     function checkDone() {
       if (!G.done && G.mons.length && G.mons.every((m) => m.gone)) {
         G.done = true;
-        const g = getLO().game;
+        const g = getBoardRect();
         const cx = g.x + 0.72 * g.w;
         const cy = g.y + 0.5 * g.h;
         for (let i = 0; i < 46; i++) {
@@ -340,7 +353,7 @@
       drawParts(c);
       if (G.has && IMGS.brush && GAME && GAME.brush) {
         const b = GAME.brush;
-        const bh = getLO().game.h * 0.36;
+        const bh = getBoardRect().h * 0.36;
         const bw = bh * b.aspect;
         c.save();
         c.translate(G.bx, G.by);
@@ -355,8 +368,8 @@
       let x = e.clientX - r.left;
       let y = e.clientY - r.top;
       if (e.pointerType === 'touch') {
-        x -= getLO().game.h * 0.02;
-        y -= getLO().game.h * 0.09;
+        x -= getBoardRect().h * 0.02;
+        y -= getBoardRect().h * 0.09;
       }
       return { x, y };
     }
