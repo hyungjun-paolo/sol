@@ -56,33 +56,40 @@ window.startViewer = function (DATA) {
     };
   }
   function computeLayout() {
-    const a = aspects(), ca = (IMGS.cover && IMGS.cover.naturalWidth / IMGS.cover.naturalHeight) || BOOK.coverAspect, two = W >= 640 && W / H >= 1.15, o = { two, ca };
+    const a = aspects();
+    const ca = (IMGS.cover && IMGS.cover.naturalWidth / IMGS.cover.naturalHeight) || BOOK.coverAspect;
+    const two = W >= 640 && W / H >= 1.0; // 필요하면 1.15로 되돌리세요
+    const o = { two, ca };
     o.stage = { x: 0, y: 0, w: W, h: H };
+  
     const ga = IMGS.gbg ? IMGS.gbg.naturalWidth / IMGS.gbg.naturalHeight : GAME.bgAspect;
+    let gw = W, gh = W / ga;
+    if (gh < H) { gh = H; gw = H * ga; }
+    o.game = { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh };
+  
+    // 1페이지(표지·속표지·단면): 비율 보존 + 최소 여백으로 절단 방지
+    const pad = Math.min(16, W * 0.015);
+    const maxW = Math.max(1, W - pad * 2);
+    const maxH = Math.max(1, H - pad * 2);
+    let cw = maxW;
+    let ch = cw / ca;
+    if (ch > maxH) {
+      ch = maxH;
+      cw = ch * ca;
+    }
+    o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
+    o.page = o.center;
+  
     if (two) {
-      let w = W, h = W / ga;
-      if (h < H) { h = H; w = H * ga; }
-      o.game = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-
-      // 양치 게임처럼 스테이지 전체를 기준으로 좌·우 50%씩 분할 (여백 0)
+      // 2페이지(스프레드): 양치 게임처럼 좌·우 풀블리드 분할
       o.left = { x: 0, y: 0, w: W / 2, h: H };
       o.right = { x: W / 2, y: 0, w: W / 2, h: H };
-
-      // 표지·속표지·단면도 전체 화면 기준 반응형 크롭
-      o.center = { x: 0, y: 0, w: W, h: H };
-      o.page = o.center;
     } else {
-      /* 치아가 배경 이미지의 가로 약 71% 지점에 위치하므로, 해당 지점이 모바일 화면 정중앙(W*0.5)에 오도록 정렬 */
-      let w = W * 1.9, h = w / ga;
-      if (h > H * 0.94) { h = H * 0.94; w = h * ga; }
-      if (w < W) { w = W; h = w / ga; }
-      const rawX = W * 0.5 - w * 0.71;
-      const x = Math.min(0, Math.max(W - w, rawX));
-      const y = (H - h) / 2;
-      o.game = { x, y, w, h };
-      o.page = { x: 0, y: 0, w: W, h: H };
-      o.center = o.page;
+      // 좁은 화면(1열 모드): 좌·우도 단일 페이지 프레임과 통일
+      o.left = o.center;
+      o.right = o.center;
     }
+  
     return o;
   }
 
