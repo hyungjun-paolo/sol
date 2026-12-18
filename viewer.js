@@ -461,6 +461,18 @@ window.startViewer = function (DATA) {
     app.classList.add('game-live');
     if (mod && typeof mod.mount === 'function') mod.mount(cur);
   }
+  function forceGameHudVisible(isGamePage) {
+    const count = document.getElementById('gcount');
+    const hudEl = count?.closest('[id*="hud"], [class*="hud"]') || count?.parentElement;
+    if (!hudEl) return;
+  
+    if (isGamePage) {
+      hudEl.classList.remove('hidden', 'is-hidden', 'fade-out');
+      hudEl.style.opacity = '1';
+      hudEl.style.visibility = 'visible';
+      hudEl.style.pointerEvents = '';
+    }
+  }
   function leaveGame() {
     app.classList.remove('game-live');
     if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.unmount === 'function') window.__ACTIVE_GAME_MOD.unmount(cur);
