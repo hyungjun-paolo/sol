@@ -311,9 +311,9 @@
         }
       }
       const cw = Math.min(W, 680);
-if (typeof drawPageText === 'function') {
-  drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
-}
+      if (typeof drawPageText === 'function') {
+      drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true })
+    }
 
     function bubble(x, y, big) {
       G.parts.push({
