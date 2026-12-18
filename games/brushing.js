@@ -70,6 +70,22 @@
       greset.tabIndex = -1;
     }
 
+    function applyUnifiedButtonStyle(btn, baseSize) {
+      if (!btn) return;
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
+      btn.style.minHeight = '42px';
+      btn.style.padding = '10px 20px';
+      btn.style.borderRadius = '999px';
+      btn.style.fontSize = baseSize;
+      btn.style.fontWeight = '700';
+      btn.style.lineHeight = '1.2';
+      btn.style.letterSpacing = '-0.01em';
+      btn.style.whiteSpace = 'nowrap';
+      btn.style.cursor = 'pointer';
+    }
+
     function ensureBannerActions() {
       if (!gbanner) return;
 
@@ -99,18 +115,45 @@
         bannerResetBtn = document.createElement('button');
         bannerResetBtn.type = 'button';
         bannerResetBtn.className = 'game-cta-reset';
-        bannerResetBtn.style.padding = '10px 18px';
-        bannerResetBtn.style.borderRadius = '999px';
         bannerResetBtn.style.border = '1.5px solid rgba(255,255,255,.85)';
         bannerResetBtn.style.background = 'rgba(34, 48, 74, .72)';
         bannerResetBtn.style.color = '#fff';
-        bannerResetBtn.style.fontWeight = '700';
-        bannerResetBtn.style.fontSize = 'inherit';
-        bannerResetBtn.style.lineHeight = '1.2';
-        bannerResetBtn.style.cursor = 'pointer';
         bannerResetBtn.style.backdropFilter = 'blur(6px)';
         bannerResetBtn.addEventListener('click', onReset);
         actions.appendChild(bannerResetBtn);
+      }
+
+      const nextSize = gnext ? getComputedStyle(gnext).fontSize : '15px';
+      const nextFont = gnext ? getComputedStyle(gnext).fontFamily : 'inherit';
+      applyUnifiedButtonStyle(gnext, nextSize);
+      applyUnifiedButtonStyle(bannerResetBtn, nextSize);
+      if (gnext) gnext.style.fontFamily = nextFont;
+      bannerResetBtn.style.fontFamily = nextFont;
+    }
+
+    function syncBannerVisibility() {
+      if (!gbanner) return;
+      if (G.done && G.live) {
+        ensureBannerActions();
+        const mode = getMode();
+        const t = GT[mode] || GT.ko;
+        if (gmsg) gmsg.textContent = t.done;
+        if (gnext) gnext.textContent = t.next;
+        if (bannerResetBtn) {
+          bannerResetBtn.textContent = t.reset;
+          bannerResetBtn.setAttribute('aria-label', t.reset);
+        }
+        gbanner.style.display = 'flex';
+        gbanner.style.opacity = '1';
+        gbanner.style.visibility = 'visible';
+        gbanner.style.pointerEvents = 'auto';
+        if (gbanner.parentElement) {
+          gbanner.parentElement.style.opacity = '';
+          gbanner.parentElement.style.visibility = '';
+        }
+      } else {
+        gbanner.style.display = 'none';
+        gbanner.style.pointerEvents = '';
       }
     }
 
@@ -147,22 +190,7 @@
       const t = GT[mode] || GT.ko;
       const alive = G.mons.filter((m) => !m.gone).length;
       if (gcount) gcount.textContent = t.left(alive);
-
-      ensureBannerActions();
-      if (bannerResetBtn) {
-        bannerResetBtn.textContent = t.reset;
-        bannerResetBtn.setAttribute('aria-label', t.reset);
-      }
-
-      if (gbanner) {
-        if (G.done) {
-          if (gmsg) gmsg.textContent = t.done;
-          if (gnext) gnext.textContent = t.next;
-          gbanner.style.display = 'flex';
-        } else {
-          gbanner.style.display = 'none';
-        }
-      }
+      syncBannerVisibility();
     }
 
     function getBoardRect() {
@@ -483,6 +511,7 @@
       if (G.parts.length > 180) G.parts.splice(0, G.parts.length - 180);
 
       checkDone();
+      if (G.done) syncBannerVisibility();
 
       const { W, H } = getWH();
       const DPR = currentDpr();
@@ -521,6 +550,10 @@
       if (!G.live) return;
       e.preventDefault();
       e.stopPropagation();
+      if (G.done) {
+        syncBannerVisibility();
+        return;
+      }
       try {
         gcv.setPointerCapture(e.pointerId);
       } catch (_) {}
@@ -533,7 +566,7 @@
     }
 
     function onPointerMove(e) {
-      if (!G.live) return;
+      if (!G.live || G.done) return;
       e.stopPropagation();
       const p = gPoint(e);
       if (G.has && (G.press || e.pointerType === 'mouse')) {
@@ -584,7 +617,7 @@
       unmount(curScreenIndex) {
         if (!G.live) return;
         G.live = false;
-        if (gbanner) gbanner.style.display = 'none';
+        syncBannerVisibility();
         gctx.clearRect(0, 0, gcv.width, gcv.height);
         if (typeof dropTex === 'function') dropTex(curScreenIndex);
       },
