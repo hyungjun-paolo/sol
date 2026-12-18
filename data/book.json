@@ -291,24 +291,6 @@
       "position": "right",
       "ko": "거울 속에서 치아 박사가 윙크!\n“잘 자, {n:아/야}. 내일도 쓱싹!”",
       "en": "In the mirror, Doctor Tooth winked!\n“Goodnight, {n}. See you tomorrow!”"
-    },
-    {
-      "id": "ibc",
-      "type": "endpaper",
-      "label": "endpaper2",
-      "image": "ibc_img",
-      "placeholder": true,
-      "ko": "{n:아/야}, 내일도 쓱싹!",
-      "en": "See you tomorrow, {n}!"
-    },
-    {
-      "id": "bc",
-      "type": "back",
-      "label": "back",
-      "image": "bc_img",
-      "placeholder": true,
-      "ko": "EP.01 · 양치",
-      "en": "EP.01 · Brushing Teeth"
     }
   ],
   "assets": {
