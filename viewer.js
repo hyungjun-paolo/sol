@@ -61,19 +61,19 @@ window.startViewer = function (DATA) {
     const two = W >= 640 && W / H >= 1.0;
     const o = { two, ca };
     o.stage = { x: 0, y: 0, w: W, h: H };
-  
+
     const ga = IMGS.gbg ? IMGS.gbg.naturalWidth / IMGS.gbg.naturalHeight : GAME.bgAspect;
     let gw = W, gh = W / ga;
     if (gh < H) { gh = H; gw = H * ga; }
     o.game = { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh };
-  
+
     const cw0 = H * ca;
     const useFitW = cw0 > W;
     const cw = useFitW ? W : cw0;
     const ch = useFitW ? W / ca : H;
     o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
     o.page = o.center;
-  
+
     if (two) {
       o.left = { x: 0, y: 0, w: W / 2, h: H };
       o.right = { x: W / 2, y: 0, w: W / 2, h: H };
@@ -81,7 +81,7 @@ window.startViewer = function (DATA) {
       o.left = o.center;
       o.right = o.center;
     }
-  
+
     return o;
   }
 
@@ -166,7 +166,8 @@ window.startViewer = function (DATA) {
     ctx.restore();
   }
   function drawPageText(ctx, p, r, opt) {
-    if (!showUI) return;
+    const isGame = p.type === 'game';
+    if (!showUI && !isGame) return;
     const t = pageText(p); if (!t) return;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#3E3A34';
     if (p.type === 'cover') {
@@ -181,8 +182,8 @@ window.startViewer = function (DATA) {
     ctx.font = '600 ' + fs + 'px ' + FONT;
     const m = Math.max(12, r.w * .03), lines = wrap(ctx, t, r.w - 2 * m - 36), ch = lines.length * lh + 32;
     const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + 8 : 76 + SAFE[1]) - ch);
-    ctx.save(); ctx.shadowColor = 'rgba(60,50,30,.14)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
-    ctx.fillStyle = 'rgba(251,245,234,.7)'; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, 20); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.shadowColor = 'rgba(60,50,30,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(246,238,224,.82)'; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, 20); ctx.fill(); ctx.restore();
     ctx.fillStyle = '#3E3A34';
     lines.forEach((l, k) => glow(ctx, l, r.x + r.w / 2, cy + 16 + k * lh + lh * .72));
   }
@@ -354,10 +355,15 @@ window.startViewer = function (DATA) {
     anim(T, 0, 1, () => { cur = to; settle(); if (pendingTurns.length) { const queued = pendingTurns.shift(); turn(queued); } });
   }
   function setMode(m) {
-    if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.onLangChange === 'function') { window.__ACTIVE_GAME_MOD.onLangChange(m); }
-    mode = m; lk.setAttribute('aria-pressed', m == 'ko'); le.setAttribute('aria-pressed', m == 'en');
+    mode = m;
+    document.documentElement.lang = m;
+    lk.setAttribute('aria-pressed', m == 'ko'); le.setAttribute('aria-pressed', m == 'en');
     document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m == m));
-    clearTex(); if (!busy && !drag && SCREENS.length) settle();
+    if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.onLangChange === 'function') {
+      window.__ACTIVE_GAME_MOD.onLangChange(m);
+    }
+    clearTex();
+    if (!busy && !drag && SCREENS.length) settle();
   }
   function relayout() {
     W = app.clientWidth; H = app.clientHeight;
@@ -377,13 +383,17 @@ window.startViewer = function (DATA) {
   lk.onclick = () => setMode('ko'); le.onclick = () => setMode('en');
   app.addEventListener('click', e => {
     if (moved) { moved = false; return; }
-    if (busy || e.target === gcv || e.target.closest('button,.clang')) return;
+    if (busy || e.target === gcv || e.target.closest('button,.clang,#ghud,#gbanner')) return;
+    if (app.classList.contains('game-live') || (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.isLive === 'function' && window.__ACTIVE_GAME_MOD.isLive())) {
+      forceGameHudVisible(true);
+      return;
+    }
     app.classList.toggle('ui-off'); showUI = !app.classList.contains('ui-off'); clearTex(); renderStatic();
   });
   document.onkeydown = e => { if (e.key == 'ArrowRight') turn('next'); if (e.key == 'ArrowLeft') turn('prev'); };
   let x0 = 0, t0d = 0, down = false, y0 = 0;
   app.addEventListener('pointerdown', e => {
-    if (busy || e.target === gcv || e.target.closest('button,.clang')) return;
+    if (busy || e.target === gcv || e.target.closest('button,.clang,#ghud,#gbanner')) return;
     down = true; x0 = e.clientX; y0 = e.clientY; t0d = performance.now(); moved = false;
   });
   app.addEventListener('pointermove', e => {
@@ -422,7 +432,8 @@ window.startViewer = function (DATA) {
     const key = resolveGameKey(page);
     let mod = window.__ACTIVE_GAME_MOD;
     if (!mod || mod._key !== key) {
-      const factory = window.GAME_REGISTRY && window.GAME_REGISTRY[key];
+      const registry = window.GAME_REGISTRY || window.BOOK_GAMES;
+      const factory = registry && registry[key];
       if (!factory) return null;
       const inst = factory({
         canvas: document.getElementById('gcv'),
@@ -456,25 +467,40 @@ window.startViewer = function (DATA) {
     if (mod && typeof mod.drawStaticBoard === 'function') { mod.drawStaticBoard(ctx, page); return; }
     const cw = Math.min(W, 680); drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H });
   }
+  function forceGameHudVisible(isGamePage) {
+    const hudEl = document.getElementById('ghud')
+      || document.getElementById('gcount')?.closest('[id*="hud"], [class*="hud"]')
+      || document.getElementById('gcount')?.parentElement;
+    if (!hudEl) return;
+
+    if (!isGamePage) {
+      hudEl.style.removeProperty('opacity');
+      hudEl.style.removeProperty('visibility');
+      hudEl.style.removeProperty('pointer-events');
+      return;
+    }
+
+    const apply = () => {
+      hudEl.classList.remove('hidden', 'is-hidden', 'fade-out');
+      hudEl.style.setProperty('opacity', '1', 'important');
+      hudEl.style.setProperty('visibility', 'visible', 'important');
+      hudEl.style.setProperty('pointer-events', 'auto', 'important');
+    };
+    apply();
+    requestAnimationFrame(apply);
+  }
   function enterGame(page) {
     const mod = getGameModule(page);
+    app.classList.remove('ui-off');
     app.classList.add('game-live');
+    showUI = true;
+    forceGameHudVisible(true);
     if (mod && typeof mod.mount === 'function') mod.mount(cur);
-  }
-  function forceGameHudVisible(isGamePage) {
-    const count = document.getElementById('gcount');
-    const hudEl = count?.closest('[id*="hud"], [class*="hud"]') || count?.parentElement;
-    if (!hudEl) return;
-  
-    if (isGamePage) {
-      hudEl.classList.remove('hidden', 'is-hidden', 'fade-out');
-      hudEl.style.opacity = '1';
-      hudEl.style.visibility = 'visible';
-      hudEl.style.pointerEvents = '';
-    }
+    if (mod && typeof mod.onLangChange === 'function') mod.onLangChange(mode);
   }
   function leaveGame() {
     app.classList.remove('game-live');
+    forceGameHudVisible(false);
     if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.unmount === 'function') window.__ACTIVE_GAME_MOD.unmount(cur);
   }
 
