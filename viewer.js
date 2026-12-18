@@ -182,7 +182,7 @@ window.startViewer = function (DATA) {
     const m = Math.max(12, r.w * .03), lines = wrap(ctx, t, r.w - 2 * m - 36), ch = lines.length * lh + 32;
     const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + 8 : 76 + SAFE[1]) - ch);
     ctx.save(); ctx.shadowColor = 'rgba(60,50,30,.14)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
-    ctx.fillStyle = 'rgba(251,245,234,.55)'; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, 20); ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(251,245,234,.7)'; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, 20); ctx.fill(); ctx.restore();
     ctx.fillStyle = '#3E3A34';
     lines.forEach((l, k) => glow(ctx, l, r.x + r.w / 2, cy + 16 + k * lh + lh * .72));
   }
