@@ -166,6 +166,7 @@
       ctx.restore();
     }
     function drawPageText(ctx, p, r, opt) {
+      const forceShow = !!(opt && opt.forceShow);
       if (!showUI) return;
       const t = pageText(p); if (!t) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#3E3A34';
@@ -464,7 +465,8 @@
     function drawGameScreen(ctx, page) {
       const mod = getGameModule(page);
       if (mod && typeof mod.drawStaticBoard === 'function') { mod.drawStaticBoard(ctx, page); return; }
-      const cw = Math.min(W, 680); drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H });
+      const cw = Math.min(W, 680);
+      drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
     }
     function forceGameHudVisible(isGamePage) {
       const hudEl = document.getElementById('ghud')
