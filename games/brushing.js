@@ -16,7 +16,8 @@
       uiConfig: UI,
       getLang: getMode,
       onNext: goNext,
-      onDirtyScreen: dropTex
+      onDirtyScreen: dropTex,
+      drawPageText
     } = ctx;
 
     const G = {
@@ -312,7 +313,8 @@
       }
       const cw = Math.min(W, 680);
       if (typeof drawPageText === 'function') {
-      drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true })
+        drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
+      }
     }
 
     function bubble(x, y, big) {
