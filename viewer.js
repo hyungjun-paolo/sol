@@ -167,7 +167,7 @@
     }
     function drawPageText(ctx, p, r, opt) {
       const forceShow = !!(opt && opt.forceShow);
-      if (!showUI) return;
+      if (!showUI && !forceShow) return;
       const t = pageText(p); if (!t) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#3E3A34';
       if (p.type === 'cover') {
@@ -455,7 +455,7 @@
           getLang: () => mode,
           onNext: () => turn('next'),
           onDirtyScreen: dropTex,
-          drawPageText
+          drawPageText: (ctx, p, r, opt) => drawPageText(ctx, p, r, { ...(opt || {}), forceShow: true })
         });
         mod = Object.assign(inst, { _key: key });
         window.__ACTIVE_GAME_MOD = mod;
@@ -496,7 +496,7 @@
       app.classList.remove('ui-off');
       app.classList.add('game-live');
       forceGameHudVisible(true);
-      if (mod && typeof mod.mount === 'function') mod.mount(cur);
+      if (mod && typeof mod.mount === 'function') mod.mount(cur, page);
       if (mod && typeof mod.onLangChange === 'function') mod.onLangChange(mode);
       if (wasOff) dropTex(cur);
     }

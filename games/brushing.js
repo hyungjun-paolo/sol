@@ -22,6 +22,7 @@
 
     const G = {
       live: false,
+      page: null,
       mons: [],
       parts: [],
       shineT: 0,
@@ -277,6 +278,7 @@
     }
 
     function drawStaticBoard(ctx2, page) {
+      if (page) G.page = page;
       ensureGame();
       const { W, H } = getWH();
       const DPR = currentDpr();
@@ -312,7 +314,7 @@
         }
       }
       const cw = Math.min(W, 680);
-      if (typeof drawPageText === 'function') {
+      if (typeof drawPageText === 'function' && page) {
         drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
       }
     }
@@ -568,6 +570,11 @@
         c.drawImage(IMGS.brush, -b.ax * bw, -b.ay * bh, bw, bh);
         c.restore();
       }
+
+      if (!G.done && G.page && typeof drawPageText === 'function') {
+        const cw = Math.min(W, 680);
+        drawPageText(c, G.page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
+      }
     }
 
     function gPoint(e) {
@@ -640,7 +647,8 @@
     if (gnext) gnext.addEventListener('click', onNextClick);
 
     return {
-      mount(curScreenIndex) {
+      mount(curScreenIndex, page) {
+        if (page) G.page = page;
         ensureGame();
         if (G.live) return;
         G.live = true;
