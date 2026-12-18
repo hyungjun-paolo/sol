@@ -9,6 +9,7 @@
       hud: { countEl: gcount, bannerEl: gbanner, msgEl: gmsg, nextEl: gnext, resetEl: greset },
       getLayout: getLO,
       getSize: getWH,
+      getDpr,
       getSafe,
       images: IMGS,
       gameConfig: GAME,
@@ -57,6 +58,12 @@
         if (u.reset) g.reset = u.reset;
         if (u.left) g.left = (n) => u.left.replace('{n}', n);
       }
+    }
+
+    function currentDpr() {
+      if (typeof getDpr === 'function') return getDpr();
+      const { W } = getWH();
+      return W > 0 ? gcv.width / W : (window.devicePixelRatio || 1);
     }
 
     function ensureGame() {
@@ -154,7 +161,7 @@
       const { W, H } = getWH();
       const lo = getLO();
       const safe = typeof getSafe === 'function' ? getSafe() : [0, 0];
-      const DPR = window.devicePixelRatio || 1;
+      const DPR = currentDpr();
       const g = getBoardRect();
       const im = IMGS.gbg;
       if (im) {
@@ -338,7 +345,7 @@
       checkDone();
 
       const { W, H } = getWH();
-      const DPR = window.devicePixelRatio || 1;
+      const DPR = currentDpr();
       const c = gctx;
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       c.clearRect(0, 0, W, H);
