@@ -70,11 +70,13 @@
       greset.tabIndex = -1;
     }
 
-    function applyUnifiedButtonStyle(btn, baseSize) {
+    function applyUnifiedButtonStyle(btn, baseSize, targetWidth) {
       if (!btn) return;
-      btn.style.display = 'inline-flex';
+      btn.style.display = 'flex';
       btn.style.alignItems = 'center';
       btn.style.justifyContent = 'center';
+      btn.style.width = targetWidth ? `${Math.round(targetWidth)}px` : 'auto';
+      btn.style.minWidth = targetWidth ? `${Math.round(targetWidth)}px` : 'auto';
       btn.style.minHeight = '42px';
       btn.style.padding = '10px 20px';
       btn.style.borderRadius = '999px';
@@ -99,12 +101,15 @@
         actions = document.createElement('div');
         actions.className = 'game-done-actions';
         actions.style.display = 'flex';
-        actions.style.flexWrap = 'wrap';
+        actions.style.flexDirection = 'column';
         actions.style.alignItems = 'center';
         actions.style.justifyContent = 'center';
         actions.style.gap = '10px';
         actions.style.marginTop = '4px';
         gbanner.appendChild(actions);
+      } else {
+        actions.style.flexDirection = 'column';
+        actions.style.alignItems = 'center';
       }
 
       if (gnext && gnext.parentElement !== actions) {
@@ -123,12 +128,32 @@
         actions.appendChild(bannerResetBtn);
       }
 
-      const nextSize = gnext ? getComputedStyle(gnext).fontSize : '15px';
-      const nextFont = gnext ? getComputedStyle(gnext).fontFamily : 'inherit';
-      applyUnifiedButtonStyle(gnext, nextSize);
-      applyUnifiedButtonStyle(bannerResetBtn, nextSize);
-      if (gnext) gnext.style.fontFamily = nextFont;
-      bannerResetBtn.style.fontFamily = nextFont;
+      const nextCs = gnext ? getComputedStyle(gnext) : null;
+      const nextSize = nextCs ? nextCs.fontSize : '15px';
+      const nextFont = nextCs ? nextCs.fontFamily : 'inherit';
+
+      // 이전 고정폭을 지우고 '다음 이야기로'의 실제 렌더 너비를 먼저 측정
+      if (gnext) {
+        gnext.style.width = 'auto';
+        gnext.style.minWidth = 'auto';
+        gnext.style.fontFamily = nextFont;
+        applyUnifiedButtonStyle(gnext, nextSize, 0);
+      }
+      if (bannerResetBtn) {
+        bannerResetBtn.style.width = 'auto';
+        bannerResetBtn.style.minWidth = 'auto';
+        bannerResetBtn.style.fontFamily = nextFont;
+        applyUnifiedButtonStyle(bannerResetBtn, nextSize, 0);
+      }
+
+      const nextW = gnext ? gnext.getBoundingClientRect().width : 0;
+      const resetW = bannerResetBtn ? bannerResetBtn.getBoundingClientRect().width : 0;
+      const unifiedW = Math.max(nextW, resetW);
+
+      if (unifiedW > 0) {
+        applyUnifiedButtonStyle(gnext, nextSize, unifiedW);
+        applyUnifiedButtonStyle(bannerResetBtn, nextSize, unifiedW);
+      }
     }
 
     function syncBannerVisibility() {
