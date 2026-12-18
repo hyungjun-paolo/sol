@@ -23,6 +23,8 @@
       live: false,
       mons: [],
       parts: [],
+      shineT: 0,
+      sweepT: 0,
       bx: 0,
       by: 0,
       has: false,
@@ -60,6 +62,58 @@
       }
     }
 
+    // 상단 다시하기 아이콘 버튼은 제거(숨김) 처리
+    let bannerResetBtn = null;
+    if (greset) {
+      greset.style.display = 'none';
+      greset.setAttribute('aria-hidden', 'true');
+      greset.tabIndex = -1;
+    }
+
+    function ensureBannerActions() {
+      if (!gbanner) return;
+
+      gbanner.style.flexDirection = 'column';
+      gbanner.style.alignItems = 'center';
+      gbanner.style.justifyContent = 'center';
+      gbanner.style.gap = '12px';
+
+      let actions = gbanner.querySelector('.game-done-actions');
+      if (!actions) {
+        actions = document.createElement('div');
+        actions.className = 'game-done-actions';
+        actions.style.display = 'flex';
+        actions.style.flexWrap = 'wrap';
+        actions.style.alignItems = 'center';
+        actions.style.justifyContent = 'center';
+        actions.style.gap = '10px';
+        actions.style.marginTop = '4px';
+        gbanner.appendChild(actions);
+      }
+
+      if (gnext && gnext.parentElement !== actions) {
+        actions.appendChild(gnext);
+      }
+
+      if (!bannerResetBtn) {
+        bannerResetBtn = document.createElement('button');
+        bannerResetBtn.type = 'button';
+        bannerResetBtn.className = 'game-cta-reset';
+        bannerResetBtn.style.padding = '10px 18px';
+        bannerResetBtn.style.borderRadius = '999px';
+        bannerResetBtn.style.border = '1.5px solid rgba(255,255,255,.85)';
+        bannerResetBtn.style.background = 'rgba(34, 48, 74, .72)';
+        bannerResetBtn.style.color = '#fff';
+        bannerResetBtn.style.fontWeight = '700';
+        bannerResetBtn.style.fontSize = 'inherit';
+        bannerResetBtn.style.lineHeight = '1.2';
+        bannerResetBtn.style.cursor = 'pointer';
+        bannerResetBtn.style.backdropFilter = 'blur(6px)';
+        bannerResetBtn.addEventListener('click', onReset);
+        actions.appendChild(bannerResetBtn);
+      }
+    }
+
     function currentDpr() {
       if (typeof getDpr === 'function') return getDpr();
       const { W } = getWH();
@@ -81,6 +135,8 @@
         gone: false
       }));
       G.parts = [];
+      G.shineT = 0;
+      G.sweepT = 0;
       G.done = false;
       G.has = false;
       if (!silent) updateHud();
@@ -91,10 +147,13 @@
       const t = GT[mode] || GT.ko;
       const alive = G.mons.filter((m) => !m.gone).length;
       if (gcount) gcount.textContent = t.left(alive);
-      if (greset) {
-        greset.title = t.reset;
-        greset.setAttribute('aria-label', t.reset);
+
+      ensureBannerActions();
+      if (bannerResetBtn) {
+        bannerResetBtn.textContent = t.reset;
+        bannerResetBtn.setAttribute('aria-label', t.reset);
       }
+
       if (gbanner) {
         if (G.done) {
           if (gmsg) gmsg.textContent = t.done;
@@ -208,18 +267,48 @@
       });
     }
 
-    function star(x, y, r, vx, vy) {
+    function sparkle(x, y, r, vx, vy, kind) {
       G.parts.push({
-        k: 's',
+        k: kind || 's',
         x,
         y,
         vx: vx || 0,
         vy: vy || 0,
         life: 0,
-        max: 0.9 + Math.random() * 0.6,
+        max: kind === 'g' ? 0.85 : 1.0 + Math.random() * 0.75,
         r,
-        rot: Math.random() * 3
+        rot: Math.random() * Math.PI,
+        phase: Math.random() * 6.283,
+        hue: Math.random() < 0.4 ? '#fff7c2' : (Math.random() < 0.55 ? '#ffe066' : '#d8f6ff')
       });
+    }
+
+    function star(x, y, r, vx, vy) {
+      sparkle(x, y, r, vx, vy, 's');
+    }
+
+    function emitCleanBurst() {
+      const g = getBoardRect();
+      const cx = g.x + g.w * 0.5;
+      const cy = g.y + g.h * 0.48;
+
+      sparkle(cx, cy, Math.min(g.w, g.h) * 0.09, 0, 0, 'g');
+
+      for (let i = 0; i < 68; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 45 + Math.random() * 240;
+        const px = g.x + (0.1 + Math.random() * 0.8) * g.w;
+        const py = g.y + (0.12 + Math.random() * 0.72) * g.h;
+        const kind = i % 6 === 0 ? 'g' : (i % 2 === 0 ? 's' : 't');
+        sparkle(
+          px,
+          py,
+          kind === 'g' ? 16 + Math.random() * 18 : (kind === 's' ? 11 + Math.random() * 19 : 3.5 + Math.random() * 5),
+          Math.cos(a) * sp * 0.35,
+          Math.sin(a) * sp * 0.35 - 38,
+          kind
+        );
+      }
     }
 
     function scrub(dist) {
@@ -242,7 +331,7 @@
             m.hp = 0;
             m.pop = 0;
             for (let i = 0; i < 9; i++) bubble(p.x, p.y, true);
-            star(p.x, p.y, 14 + Math.random() * 8, 0, -30);
+            star(p.x, p.y, 16 + Math.random() * 8, 0, -30);
           }
         }
       }
@@ -252,29 +341,52 @@
     function checkDone() {
       if (!G.done && G.mons.length && G.mons.every((m) => m.gone)) {
         G.done = true;
-        const g = getBoardRect();
-        const cx = g.x + 0.71 * g.w;
-        const cy = g.y + 0.5 * g.h;
-        for (let i = 0; i < 46; i++) {
-          const a = Math.random() * 6.283;
-          const sp = 60 + Math.random() * 220;
-          star(
-            cx + (Math.random() - 0.5) * g.w * 0.18,
-            cy + (Math.random() - 0.5) * g.h * 0.3,
-            8 + Math.random() * 16,
-            Math.cos(a) * sp,
-            Math.sin(a) * sp - 40
-          );
-        }
+        G.shineT = 4.0;
+        G.sweepT = 1.25;
+        emitCleanBurst();
         updateHud();
       }
     }
 
-    function drawParts(c) {
+    function drawFourPointStar(c, r) {
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.2;
+        const an = (i * Math.PI) / 4;
+        if (i === 0) c.moveTo(Math.cos(an) * rad, Math.sin(an) * rad);
+        else c.lineTo(Math.cos(an) * rad, Math.sin(an) * rad);
+      }
+      c.closePath();
+    }
+
+    function drawCleanSweep(c, g) {
+      if (G.sweepT <= 0) return;
+      const prog = 1 - Math.min(1, G.sweepT / 1.25);
+      const bandW = g.w * 0.34;
+      const centerX = g.x - bandW + (g.w + bandW * 2) * prog;
+
+      c.save();
+      c.beginPath();
+      c.rect(g.x, g.y, g.w, g.h);
+      c.clip();
+
+      const gr = c.createLinearGradient(centerX - bandW / 2, g.y, centerX + bandW / 2, g.y + g.h);
+      gr.addColorStop(0, 'rgba(255,255,255,0)');
+      gr.addColorStop(0.5, `rgba(255,252,232,${0.36 * (1 - prog * 0.5)})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr;
+      c.fillRect(g.x, g.y, g.w, g.h);
+      c.restore();
+    }
+
+    function drawParts(c, t) {
       for (const p of G.parts) {
-        const a = Math.max(0, 1 - p.life / p.max);
+        const prog = p.life / p.max;
+        const pulse = 0.65 + 0.35 * Math.sin(t * 14 + p.phase);
+        const a = Math.max(0, (1 - prog) * pulse);
         c.save();
         c.globalAlpha = a;
+
         if (p.k === 'b') {
           c.beginPath();
           c.arc(p.x, p.y, p.r, 0, 6.283);
@@ -287,20 +399,33 @@
           c.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.22, 0, 6.283);
           c.fillStyle = 'rgba(255,255,255,.9)';
           c.fill();
+        } else if (p.k === 'g') {
+          const rad = p.r * (0.7 + prog * 2.5);
+          const gr = c.createRadialGradient(p.x, p.y, rad * 0.05, p.x, p.y, rad);
+          gr.addColorStop(0, 'rgba(255,255,255,.95)');
+          gr.addColorStop(0.45, 'rgba(255,240,170,.48)');
+          gr.addColorStop(1, 'rgba(255,255,255,0)');
+          c.fillStyle = gr;
+          c.beginPath();
+          c.arc(p.x, p.y, rad, 0, 6.283);
+          c.fill();
+        } else if (p.k === 't') {
+          c.fillStyle = '#ffffff';
+          c.shadowColor = '#ffe27a';
+          c.shadowBlur = 12;
+          c.beginPath();
+          c.arc(p.x, p.y, p.r * (1 - prog * 0.35), 0, 6.283);
+          c.fill();
         } else {
           c.translate(p.x, p.y);
           c.rotate(p.rot);
-          c.beginPath();
-          for (let i = 0; i < 8; i++) {
-            const rad = i % 2 ? p.r * 0.3 : p.r;
-            const an = (i * Math.PI) / 4;
-            c.lineTo(Math.cos(an) * rad, Math.sin(an) * rad);
-          }
-          c.closePath();
-          c.fillStyle = '#ffe27a';
+          c.shadowColor = p.hue;
+          c.shadowBlur = 15;
+          drawFourPointStar(c, p.r * (0.78 + pulse * 0.35));
+          c.fillStyle = p.hue;
           c.fill();
-          c.strokeStyle = 'rgba(255,255,255,.9)';
           c.lineWidth = 1.2;
+          c.strokeStyle = 'rgba(255,255,255,.95)';
           c.stroke();
         }
         c.restore();
@@ -318,6 +443,7 @@
       G.last = now;
       const t = now / 1000;
       G.scrubT = Math.max(0, G.scrubT - dt);
+      G.sweepT = Math.max(0, G.sweepT - dt);
 
       const before = G.mons.filter((m) => !m.gone).length;
       for (const m of G.mons) {
@@ -329,6 +455,23 @@
       }
       if (G.mons.filter((m) => !m.gone).length !== before) updateHud();
 
+      if (G.done && G.shineT > 0) {
+        G.shineT = Math.max(0, G.shineT - dt);
+        if (Math.random() < dt * 16) {
+          const g = getBoardRect();
+          const px = g.x + (0.12 + Math.random() * 0.76) * g.w;
+          const py = g.y + (0.14 + Math.random() * 0.68) * g.h;
+          sparkle(
+            px,
+            py,
+            9 + Math.random() * 14,
+            (Math.random() - 0.5) * 24,
+            -18 - Math.random() * 26,
+            Math.random() < 0.7 ? 's' : 't'
+          );
+        }
+      }
+
       for (const p of G.parts) {
         p.life += dt;
         p.x += p.vx * dt;
@@ -337,7 +480,7 @@
         else p.rot += dt * 2;
       }
       G.parts = G.parts.filter((p) => p.life < p.max);
-      if (G.parts.length > 140) G.parts.splice(0, G.parts.length - 140);
+      if (G.parts.length > 180) G.parts.splice(0, G.parts.length - 180);
 
       checkDone();
 
@@ -349,8 +492,9 @@
       for (const m of G.mons) {
         if (!m.gone) drawMonster(c, m, t, true);
       }
-      drawParts(c);
-      if (G.has && IMGS.brush && GAME && GAME.brush) {
+      drawCleanSweep(c, getBoardRect());
+      drawParts(c, t);
+      if (!G.done && G.has && IMGS.brush && GAME && GAME.brush) {
         const b = GAME.brush;
         const bh = getBoardRect().h * 0.36;
         const bw = bh * b.aspect;
