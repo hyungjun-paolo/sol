@@ -58,7 +58,7 @@ window.startViewer = function (DATA) {
   function computeLayout() {
     const a = aspects();
     const ca = (IMGS.cover && IMGS.cover.naturalWidth / IMGS.cover.naturalHeight) || BOOK.coverAspect;
-    const two = W >= 640 && W / H >= 1.0; // 필요하면 1.15로 되돌리세요
+    const two = W >= 640 && W / H >= 1.0;
     const o = { two, ca };
     o.stage = { x: 0, y: 0, w: W, h: H };
   
@@ -67,25 +67,17 @@ window.startViewer = function (DATA) {
     if (gh < H) { gh = H; gw = H * ga; }
     o.game = { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh };
   
-    // 1페이지(표지·속표지·단면): 비율 보존 + 최소 여백으로 절단 방지
-    const pad = Math.min(16, W * 0.015);
-    const maxW = Math.max(1, W - pad * 2);
-    const maxH = Math.max(1, H - pad * 2);
-    let cw = maxW;
-    let ch = cw / ca;
-    if (ch > maxH) {
-      ch = maxH;
-      cw = ch * ca;
-    }
+    const cw0 = H * ca;
+    const useFitW = cw0 > W;
+    const cw = useFitW ? W : cw0;
+    const ch = useFitW ? W / ca : H;
     o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
     o.page = o.center;
   
     if (two) {
-      // 2페이지(스프레드): 양치 게임처럼 좌·우 풀블리드 분할
       o.left = { x: 0, y: 0, w: W / 2, h: H };
       o.right = { x: W / 2, y: 0, w: W / 2, h: H };
     } else {
-      // 좁은 화면(1열 모드): 좌·우도 단일 페이지 프레임과 통일
       o.left = o.center;
       o.right = o.center;
     }
