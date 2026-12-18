@@ -159,8 +159,6 @@
     function drawStaticBoard(ctx2, page) {
       ensureGame();
       const { W, H } = getWH();
-      const lo = getLO();
-      const safe = typeof getSafe === 'function' ? getSafe() : [0, 0];
       const DPR = currentDpr();
       const g = getBoardRect();
       const im = IMGS.gbg;
@@ -194,8 +192,7 @@
         }
       }
       const cw = Math.min(W, 680);
-      const textOpt = lo.two ? undefined : { top: Math.round(54 + safe[0]) };
-      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, textOpt);
+      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H });
     }
 
     function bubble(x, y, big) {

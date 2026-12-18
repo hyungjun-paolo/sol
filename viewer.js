@@ -75,12 +75,12 @@ window.startViewer = function (DATA) {
       o.page = o.center;
     } else {
       /* 치아가 배경 이미지의 가로 약 71% 지점에 위치하므로, 해당 지점이 모바일 화면 정중앙(W*0.5)에 오도록 정렬 */
-      let w = W * 1.65, h = w / ga;
-      if (h > H * 0.86) { h = H * 0.86; w = h * ga; }
+      let w = W * 1.9, h = w / ga;
+      if (h > H * 0.94) { h = H * 0.94; w = h * ga; }
       if (w < W) { w = W; h = w / ga; }
       const rawX = W * 0.5 - w * 0.71;
       const x = Math.min(0, Math.max(W - w, rawX));
-      const y = (H - h) / 2 + H * 0.03;
+      const y = (H - h) / 2;
       o.game = { x, y, w, h };
       o.page = { x: 0, y: 0, w: W, h: H };
       o.center = o.page;
