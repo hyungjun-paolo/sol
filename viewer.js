@@ -63,14 +63,22 @@ window.startViewer = function (DATA) {
       let w = W, h = W / ga;
       if (h < H) { h = H; w = H * ga; }
       o.game = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-      const pad = Math.min(36, W * .025), maxW = W - pad * 2, maxH = H - pad * 2;
+
+      const pad = Math.min(12, W * .01);
+      const maxW = W - pad * 2;
+      const maxH = H - pad * 2;
+
       let sw = maxW, sh = sw / (2 * a.page);
       if (sh > maxH) { sh = maxH; sw = sh * 2 * a.page; }
       const sx = (W - sw) / 2, sy = (H - sh) / 2;
       o.left = { x: sx, y: sy, w: sw / 2, h: sh };
       o.right = { x: sx + sw / 2, y: sy, w: sw / 2, h: sh };
-      let cw = maxW, ch = cw / ca;
-      if (ch > maxH) { ch = maxH; cw = ch * ca; }
+
+      const cPad = Math.min(6, W * .005);
+      const cMaxW = W - cPad * 2;
+      const cMaxH = H - cPad * 2;
+      let cw = cMaxW, ch = cw / ca;
+      if (ch > cMaxH) { ch = cMaxH; cw = ch * ca; }
       o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
       o.page = o.center;
     } else {
