@@ -31,16 +31,34 @@
       /* =====================================================================
       3. LAYOUT ENGINE  — one page vs two-page spread, aspect-safe
          ===================================================================== */
-         function aspects(){const s=IMGS[BOOK.spreads[0].image],c=IMGS[PAGES[0].image];
-            return{page:s?s.naturalWidth/(2*s.naturalHeight):BOOK.pageAspect,cover:c?c.naturalWidth/c.naturalHeight:BOOK.coverAspect}}
-           function computeLayout(){
-            const ca=(IMGS.cover&&IMGS.cover.naturalWidth/IMGS.cover.naturalHeight)||BOOK.coverAspect,two=W>=640&&W/H>=1.15,o={two,ca};
-            o.stage={x:0,y:0,w:W,h:H};
-            const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;
-            if(two){let w=W,h=W/ga;if(h<H){h=H;w=H*ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}
-            else{let h=H,w=h*ga;if(w<W){w=W;h=W/ga}o.game={x:(W-w)/2,y:(H-h)/2,w,h}}
-            o.page={x:0,y:0,w:W,h:H};o.center=o.page;
-            return o}
+      function aspects(){const s=IMGS[BOOK.spreads[0].image],c=IMGS[PAGES[0].image];
+       return{page:s?s.naturalWidth/(2*s.naturalHeight):BOOK.pageAspect,cover:c?c.naturalWidth/c.naturalHeight:BOOK.coverAspect}}
+      function computeLayout(){
+       const a=aspects(),ca=(IMGS.cover&&IMGS.cover.naturalWidth/IMGS.cover.naturalHeight)||BOOK.coverAspect,two=W>=640&&W/H>=1.15,o={two,ca};
+       o.stage={x:0,y:0,w:W,h:H};
+       const ga=IMGS.gbg?IMGS.gbg.naturalWidth/IMGS.gbg.naturalHeight:GAME.bgAspect;
+       if(two){
+        let w=W,h=W/ga;if(h<H){h=H;w=H*ga}
+        o.game={x:(W-w)/2,y:(H-h)/2,w,h};
+        const pad=Math.min(36,W*.025),maxW=W-pad*2,maxH=H-pad*2;
+        let sw=maxW,sh=sw/(2*a.page);if(sh>maxH){sh=maxH;sw=sh*2*a.page}
+        const sx=(W-sw)/2,sy=(H-sh)/2;
+        o.left={x:sx,y:sy,w:sw/2,h:sh};o.right={x:sx+sw/2,y:sy,w:sw/2,h:sh};
+        let cw=maxW,ch=cw/ca;if(ch>maxH){ch=maxH;cw=ch*ca}
+        o.center={x:(W-cw)/2,y:(H-ch)/2,w:cw,h:ch};
+        o.page=o.center;
+       }else{
+        /* 치아가 배경 이미지의 가로 약 71% 지점에 위치하므로, 해당 지점이 모바일 화면 정중앙(W*0.5)에 오도록 정렬 */
+        let w=W*1.65,h=w/ga;
+        if(h>H*0.86){h=H*0.86;w=h*ga}
+        const rawX=W*0.5-w*0.71;
+        const x=Math.min(0,Math.max(W-w,rawX));
+        const y=(H-h)/2+H*0.03;
+        o.game={x,y,w,h};
+        o.page={x:0,y:0,w:W,h:H};o.center=o.page;
+       }
+       return o}
+
       /* =====================================================================
       4. NAVIGATION MODEL  — pages -> screens (1 page or 1 spread)
          ===================================================================== */
@@ -86,13 +104,14 @@
          ctx.fillText('PAGE '+(PAGES.filter(q=>q.type==='story').indexOf(p)+1),r.x+r.w/2,r.y+r.h*.38);wrap(ctx,SPREAD_BY_ID[p.spread].scene||'',r.w-48).forEach((l,k)=>ctx.fillText(l,r.x+r.w/2,r.y+r.h*.38+22+k*18))}
        }
        ctx.restore()}
-      function drawPageText(ctx,p,r){
+      function drawPageText(ctx,p,r,opt){
        if(!showUI)return;const t=pageText(p);if(!t)return;
        ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#3E3A34';
        if(p.type==='cover'){const fs=Math.max(26,Math.min(46,r.w/12))*(mode==='ko'?1:.8),lh=fs*1.35;ctx.font='400 '+fs+'px '+FONT;
         const lines=wrap(ctx,t,r.w-40);let y=r.y+SAFE[0]+44+fs;lines.forEach(l=>{glow(ctx,l,r.x+r.w/2,y);y+=lh});return}
-        const fs=Math.max(18,Math.min(26,r.w/21)),lh=fs*1.65;ctx.font='400 '+fs+'px '+FONT;
-       const m=Math.max(12,r.w*.03),lines=wrap(ctx,t,r.w-2*m-36),ch=lines.length*lh+32,cy=r.y+r.h-(LO.two?m+8:76+SAFE[1])-ch;
+       const fs=Math.max(18,Math.min(26,r.w/21)),lh=fs*1.65;ctx.font='400 '+fs+'px '+FONT;
+       const m=Math.max(12,r.w*.03),lines=wrap(ctx,t,r.w-2*m-36),ch=lines.length*lh+32;
+       const cy=(opt&&opt.top!=null)?opt.top:(r.y+r.h-(LO.two?m+8:76+SAFE[1])-ch);
        ctx.save();ctx.shadowColor='rgba(60,50,30,.14)';ctx.shadowBlur=18;ctx.shadowOffsetY=4;ctx.fillStyle='rgba(251,245,234,.55)';rr(ctx,r.x+m,cy,r.w-2*m,ch,20);ctx.fill();ctx.restore();
        ctx.fillStyle='#3E3A34';lines.forEach((l,k)=>glow(ctx,l,r.x+r.w/2,cy+16+k*lh+lh*.72))}
       function drawScreen(si){
@@ -257,6 +276,7 @@
          },
          getLayout:()=>LO,
          getSize:()=>({W,H}),
+         getSafe:()=>SAFE,
          images:IMGS,
          gameConfig:GAME,
          uiConfig:UI,

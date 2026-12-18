@@ -9,6 +9,7 @@
       hud: { countEl: gcount, bannerEl: gbanner, msgEl: gmsg, nextEl: gnext, resetEl: greset },
       getLayout: getLO,
       getSize: getWH,
+      getSafe,
       images: IMGS,
       gameConfig: GAME,
       uiConfig: UI,
@@ -99,16 +100,7 @@
     }
 
     function getBoardRect() {
-      const lo = getLO();
-      const g = lo.game;
-      const { W, H } = getWH();
-      if (lo.two) return g;
-      const ga = g.w / Math.max(1, g.h);
-      const bw = Math.max(W * 1.15, H * ga * 0.58);
-      const bh = bw / ga;
-      const bx = W * 0.5 - bw * 0.52;
-      const by = H * 0.5 - bh * 0.58;
-      return { x: bx, y: by, w: bw, h: bh };
+      return getLO().game;
     }
 
     function mpos(m) {
@@ -160,6 +152,8 @@
     function drawStaticBoard(ctx2, page) {
       ensureGame();
       const { W, H } = getWH();
+      const lo = getLO();
+      const safe = typeof getSafe === 'function' ? getSafe() : [0, 0];
       const DPR = window.devicePixelRatio || 1;
       const g = getBoardRect();
       const im = IMGS.gbg;
@@ -175,7 +169,7 @@
           oc.setTransform(1, 0, 0, 1, 0, 0);
           oc.globalCompositeOperation = 'destination-in';
           const gr = oc.createLinearGradient(0, g.y * DPR, 0, (g.y + g.h) * DPR);
-          const f = 0.22;
+          const f = 0.16;
           gr.addColorStop(0, 'rgba(0,0,0,0)');
           gr.addColorStop(f, 'rgba(0,0,0,1)');
           gr.addColorStop(1 - f, 'rgba(0,0,0,1)');
@@ -193,7 +187,8 @@
         }
       }
       const cw = Math.min(W, 680);
-      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: -Math.round(H * 0.06), w: cw, h: H });
+      const textOpt = lo.two ? undefined : { top: Math.round(54 + safe[0]) };
+      ctx.drawPageText(ctx2, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, textOpt);
     }
 
     function bubble(x, y, big) {
@@ -254,7 +249,7 @@
       if (!G.done && G.mons.length && G.mons.every((m) => m.gone)) {
         G.done = true;
         const g = getBoardRect();
-        const cx = g.x + 0.72 * g.w;
+        const cx = g.x + 0.71 * g.w;
         const cy = g.y + 0.5 * g.h;
         for (let i = 0; i < 46; i++) {
           const a = Math.random() * 6.283;
@@ -448,7 +443,11 @@
       onLangChange() {
         if (G.live) updateHud();
       },
-      drawStaticBoard
+      drawStaticBoard,
+      isLive() {
+        return G.live;
+      },
+      reset: resetGame
     };
   };
 })();
