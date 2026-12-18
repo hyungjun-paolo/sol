@@ -655,6 +655,7 @@
       },
       onLangChange() {
         updateHud();
+        requestAnimationFrame(() => updateHud());
       },
       drawStaticBoard,
       isLive() {
