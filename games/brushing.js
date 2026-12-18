@@ -210,8 +210,15 @@
       if (!silent) updateHud();
     }
 
+    function normalizeLang() {
+      const raw = typeof getMode === 'function' ? getMode() : 'ko';
+      const s = String(raw || 'ko').toLowerCase();
+      return s.startsWith('en') ? 'en' : 'ko';
+    }
+
     function updateHud() {
-      const mode = getMode();
+      ensureGame();
+      const mode = normalizeLang();
       const t = GT[mode] || GT.ko;
       const alive = G.mons.filter((m) => !m.gone).length;
       if (gcount) gcount.textContent = t.left(alive);
@@ -647,7 +654,7 @@
         if (typeof dropTex === 'function') dropTex(curScreenIndex);
       },
       onLangChange() {
-        if (G.live) updateHud();
+        updateHud();
       },
       drawStaticBoard,
       isLive() {
