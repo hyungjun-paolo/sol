@@ -64,22 +64,12 @@ window.startViewer = function (DATA) {
       if (h < H) { h = H; w = H * ga; }
       o.game = { x: (W - w) / 2, y: (H - h) / 2, w, h };
 
-      const pad = Math.min(12, W * .01);
-      const maxW = W - pad * 2;
-      const maxH = H - pad * 2;
+      // 양치 게임처럼 스테이지 전체를 기준으로 좌·우 50%씩 분할 (여백 0)
+      o.left = { x: 0, y: 0, w: W / 2, h: H };
+      o.right = { x: W / 2, y: 0, w: W / 2, h: H };
 
-      let sw = maxW, sh = sw / (2 * a.page);
-      if (sh > maxH) { sh = maxH; sw = sh * 2 * a.page; }
-      const sx = (W - sw) / 2, sy = (H - sh) / 2;
-      o.left = { x: sx, y: sy, w: sw / 2, h: sh };
-      o.right = { x: sx + sw / 2, y: sy, w: sw / 2, h: sh };
-
-      const cPad = Math.min(6, W * .005);
-      const cMaxW = W - cPad * 2;
-      const cMaxH = H - cPad * 2;
-      let cw = cMaxW, ch = cw / ca;
-      if (ch > cMaxH) { ch = cMaxH; cw = ch * ca; }
-      o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
+      // 표지·속표지·단면도 전체 화면 기준 반응형 크롭
+      o.center = { x: 0, y: 0, w: W, h: H };
       o.page = o.center;
     } else {
       /* 치아가 배경 이미지의 가로 약 71% 지점에 위치하므로, 해당 지점이 모바일 화면 정중앙(W*0.5)에 오도록 정렬 */
