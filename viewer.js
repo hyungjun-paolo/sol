@@ -171,14 +171,14 @@ window.startViewer = function (DATA) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#3E3A34';
     if (p.type === 'cover') {
       const fs = Math.max(26, Math.min(46, r.w / 12)) * (mode === 'ko' ? 1 : .8), lh = fs * 1.35;
-      ctx.font = '400 ' + fs + 'px ' + FONT;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
       const lines = wrap(ctx, t, r.w - 40);
       let y = r.y + SAFE[0] + 44 + fs;
       lines.forEach(l => { glow(ctx, l, r.x + r.w / 2, y); y += lh; });
       return;
     }
     const fs = Math.max(18, Math.min(26, r.w / 21)), lh = fs * 1.65;
-    ctx.font = '400 ' + fs + 'px ' + FONT;
+    ctx.font = '600 ' + fs + 'px ' + FONT;
     const m = Math.max(12, r.w * .03), lines = wrap(ctx, t, r.w - 2 * m - 36), ch = lines.length * lh + 32;
     const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + 8 : 76 + SAFE[1]) - ch);
     ctx.save(); ctx.shadowColor = 'rgba(60,50,30,.14)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
