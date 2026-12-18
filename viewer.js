@@ -508,7 +508,7 @@
     }
   
     /* =====================================================================
-       8. BOOT  — load images, start
+       8. BOOT  — load images, pre-warm full-book fonts, start
        ===================================================================== */
     function showMsg(s) { const m = document.getElementById('msg'); if (m) { m.style.display = 'flex'; m.textContent = s; } }
     window.addEventListener('error', e => showMsg('뷰어를 불러오지 못했어요.\nSafari에서 링크로 다시 열어 주세요.\n(' + (e.message || '오류') + ')'));
@@ -517,14 +517,52 @@
     if (UI.coverLanguage) { const s = document.querySelector('.clang span'); if (s) s.textContent = UI.coverLanguage; }
     if (BOOK.title && BOOK.title.en) document.title = fill(BOOK.title.en, 'en');
     setMode('ko');
+  
+    const allText = [
+      BOOK.title && BOOK.title.ko,
+      BOOK.title && BOOK.title.en,
+      CH.ko, CH.en, CH.call,
+      ...Object.values(LABELS.ko || {}),
+      ...Object.values(LABELS.en || {}),
+      ...PAGES.map(p => (p.ko || '') + (p.en || ''))
+    ].filter(Boolean).join('');
+    const uniqueChars = [...new Set(allText.replace(/\s+/g, ''))].join('') || '가나다라마바사아자차카타파하';
+  
     const keys = Object.keys(ASSET);
     const imgsReady = Promise.all(keys.map(k => new Promise(r => { const im = new Image(); im.onload = () => { IMGS[k] = im; r(); }; im.onerror = () => r(); im.src = resolveAsset(ASSET[k]); })));
     const fontReady = (document.fonts && document.fonts.load)
-      ? Promise.all([document.fonts.load('700 24px "Gowun Batang"'), document.fonts.load('400 20px "Gowun Batang"'), document.fonts.ready]).catch(() => {})
+      ? Promise.all([
+          document.fonts.load('400 20px "Gowun Batang"', uniqueChars),
+          document.fonts.load('600 24px "Gowun Batang"', uniqueChars),
+          document.fonts.load('700 24px "Gowun Batang"', uniqueChars),
+          document.fonts.ready
+        ]).catch(() => {})
       : Promise.resolve();
+  
+    let fontRefreshTimer = null;
+    function refreshAfterFonts() {
+      if (fontRefreshTimer) clearTimeout(fontRefreshTimer);
+      fontRefreshTimer = setTimeout(() => {
+        clearTex();
+        if (!SCREENS.length || busy || drag) return;
+        const curScreen = SCREENS[cur];
+        if (curScreen && curScreen.kind === 'game') {
+          dropTex(cur);
+          if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.onLangChange === 'function') {
+            window.__ACTIVE_GAME_MOD.onLangChange(mode);
+          }
+        }
+        renderStatic();
+      }, 80);
+    }
+  
+    if (document.fonts && document.fonts.addEventListener) {
+      document.fonts.addEventListener('loadingdone', refreshAfterFonts);
+    }
+  
     imgsReady.then(() => { relayout(); });
     Promise.all([imgsReady, fontReady]).then(() => {
       if (W && H) { relayout(); }
-      else { clearTex(); if (!busy && !drag && SCREENS.length) settle(); }
+      refreshAfterFonts();
     });
   };
