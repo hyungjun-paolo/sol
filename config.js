@@ -28,13 +28,13 @@ window.CONFIG = {
   layout: {
     twoPageMinWidth: 640,        // 이 폭 이상 + 가로형이면 2쪽 펼침
     twoPageMinRatio: 1,          // 가로/세로 비율 기준
-    coverAspect: 0.75,           // 표지 이미지 로드 실패 시 기본 비율
     maxDpr: 2,
     maxPixels: 3.5e6             // 캔버스 최대 픽셀 수 (넘으면 DPR 자동 하향)
   },
 
   /* 페이지 그림/글자 카드 */
   page: {
+    backdrop: { size: 24, veil: 'rgba(243,235,220,.22)' },  // 1쪽 모드에서 그림 위아래 여백을 채우는 흐린 배경
     art: { focusY: 0.4, focusXLeft: 0.8, focusXRight: 0.2 },
     spine: { width: 26, rgb: '40,28,12', alphaLeft: 0.13, alphaRight: 0.15 },
     cover: { minFont: 26, maxFont: 46, widthDiv: 12, enScale: 0.8, lineHeight: 1.35, top: 44, sidePad: 40 },

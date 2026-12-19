@@ -49,11 +49,10 @@
     function computeLayout() {
       const ratio = k => IMGS[k] ? IMGS[k].naturalWidth / IMGS[k].naturalHeight : 0;
       const two = W >= C.layout.twoPageMinWidth && W / H >= C.layout.twoPageMinRatio;
-      const ca = ratio('cover') || C.layout.coverAspect, ga = ratio('gbg') || GAME.bgAspect;
+      const ga = ratio('gbg') || GAME.bgAspect;
       let gw = W, gh = W / ga; if (gh < H) { gh = H; gw = H * ga; }
       const gx = Math.max(W - gw, Math.min(0, W / 2 - gameFocusX() * gw));  // 화면을 덮는 범위 안에서 몬스터 쪽으로 이동
-      const fitW = H * ca > W, cw = fitW ? W : H * ca, ch = fitW ? W / ca : H;
-      const center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
+      const center = { x: 0, y: 0, w: W, h: H };  // 1쪽 모드: 화면 전체를 채우고 좌우를 크롭
       return {
         two, center,
         game: { x: gx, y: (H - gh) / 2, w: gw, h: gh },
@@ -103,8 +102,20 @@
       const ih = im.naturalHeight, k = Math.max(r.w / sw0, r.h / ih), sw = r.w / k, sh = r.h / k;
       ctx.drawImage(im, sx0 + (sw0 - sw) * fx, (ih - sh) * fy, sw, sh, r.x, r.y, r.w, r.h);
     }
+    let blurCv;
+    function blurFill(ctx, im, sx, sw) {  // 그림 여백을 같은 그림의 흐린 확대본으로 채움 (ctx.filter 미지원 Safari 대비: 축소 후 확대)
+      const B = C.page.backdrop; blurCv ||= document.createElement('canvas');
+      blurCv.width = B.size; blurCv.height = Math.max(1, Math.round(B.size * H / W));
+      blurCv.getContext('2d').drawImage(im, sx, 0, sw, im.naturalHeight, 0, 0, blurCv.width, blurCv.height);
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(blurCv, 0, 0, W, H);
+      ctx.fillStyle = B.veil; ctx.fillRect(0, 0, W, H);
+    }
     function drawPageArt(ctx, p, r) {
       const A = C.page.art, story = p.type === 'story', im = IMGS[story ? SPREAD_BY_ID[p.spread].image : p.image];
+      if (im && !LO.two) {
+        const half = story ? im.naturalWidth / 2 : im.naturalWidth;
+        blurFill(ctx, im, story && p.position !== 'left' ? half : 0, half);
+      }
       ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
       if (!im) { ctx.fillStyle = TH.paper; ctx.fillRect(r.x, r.y, r.w, r.h); }
       else if (!story) coverFit(ctx, im, r, .5, A.focusY);
