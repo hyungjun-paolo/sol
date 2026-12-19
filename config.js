@@ -61,6 +61,7 @@ window.CONFIG = {
   /* 양치 미니게임 */
   game: {
     module: 'brushing',
+    focusX: 'monsters',          // 세로 화면 배경 가로 기준: 'monsters'(몬스터 중심) | 0.5(가운데) 등 0~1 값
     textMaxW: 680,               // 게임 화면 글자 카드 최대 폭
     frameMs: 30,                 // 최소 프레임 간격
     maxDt: 0.05,

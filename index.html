@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#F3EBDC">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Tooth Town Adventure</title>
@@ -12,10 +13,9 @@
 <script src="config.js"></script>
 <style>
 /* 색/폰트 변수(--paper --ink --sage --mute --glass --shadow --font)는 config.js에서 주입 */
-html,body{width:100%;height:100%;margin:0;background:var(--paper);overscroll-behavior:none}
-@supports (height:100dvh){html,body,#app{height:100dvh}}
+html,body{height:100%;margin:0;background:var(--paper);overscroll-behavior:none}
 body{color:var(--ink);font-family:var(--font);overflow:hidden}
-#app{position:fixed;inset:0;width:100vw;height:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#app{position:fixed;inset:0;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv,#gcv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:pre-line}
 .pill,button{background:rgba(var(--glass),.88);border-radius:999px;box-shadow:0 1px 6px rgba(var(--shadow),.15)}

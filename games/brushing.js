@@ -3,10 +3,10 @@
   const K = window.CONFIG.game, $ = id => document.getElementById(id);
   const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a);
 
-  (window.BOOK_GAMES ||= {}).brushing = function ({ canvas: gcv, images: IMGS, gameConfig: GAME, ui: UI, getView, onNext, onDirtyScreen: dropTex, drawPageText }) {
+  (window.BOOK_GAMES ||= {}).brushing = function ({ canvas: gcv, images: IMGS, gameConfig: GAME, ui: UI, getView, onNext, onDirtyScreen: dropTex }) {
     const gctx = gcv.getContext('2d');
     const gcount = $('gcount'), gbanner = $('gbanner'), gmsg = $('gmsg'), gnext = $('gnext'), greset = $('greset');
-    const G = { live: false, page: null, mons: [], parts: [], shineT: 0, sweepT: 0, scrubT: 0, bx: 0, by: 0, has: false, press: false, raf: 0, last: 0, done: false };
+    const G = { live: false, mons: [], parts: [], shineT: 0, sweepT: 0, scrubT: 0, bx: 0, by: 0, has: false, press: false, raf: 0, last: 0, done: false };
 
     const board = () => getView().layout.game;
     const mpos = m => { const g = board(); return { x: g.x + m.cx * g.w, y: g.y + m.cy * g.h, w: m.w * g.w, h: m.h * g.h }; };
@@ -40,8 +40,7 @@
       c.translate(p.x + ox, p.y + oy); c.rotate(rot); c.scale(s, s);
       c.drawImage(im, -p.w / 2, -p.h / 2, p.w, p.h); c.restore();
     }
-    function drawStaticBoard(c, page) {  // 책 속 정지 화면 (배경 + 몬스터). 글자는 뷰어가 덧그림
-      if (page) G.page = page;
+    function drawStaticBoard(c) {  // 책 속 정지 화면 (배경 + 몬스터). 글자는 뷰어가 덧그림
       const g = board();
       if (IMGS.gbg) c.drawImage(IMGS.gbg, g.x, g.y, g.w, g.h);
       if (!G.live) G.mons.forEach(m => { if (!m.gone) drawMonster(c, m, 0, false); });
@@ -151,19 +150,15 @@
         G.done = true; G.shineT = K.finish.shineSec; G.sweepT = K.finish.sweepSec; cleanBurst(); updateHud();
       }
 
-      const { W, H, DPR, layout } = getView(), c = gctx;
+      const { W, H, DPR } = getView(), c = gctx;
       c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
       G.mons.forEach(m => { if (!m.gone) drawMonster(c, m, t, true); });
-      drawSweep(c, layout.game); drawParts(c, t);
+      drawSweep(c, board()); drawParts(c, t);
       if (!G.done && G.has && IMGS.brush) {
-        const b = GAME.brush, B = K.brush, bh = layout.game.h * B.heightRatio, bw = bh * b.aspect;
+        const b = GAME.brush, B = K.brush, bh = board().h * B.heightRatio, bw = bh * b.aspect;
         c.save(); c.translate(G.bx, G.by);
         c.rotate(Math.sin(t * 30) * B.wiggle * Math.min(1, G.scrubT * 4) + B.tilt);
         c.drawImage(IMGS.brush, -b.ax * bw, -b.ay * bh, bw, bh); c.restore();
-      }
-      if (!G.done && G.page && typeof drawPageText === 'function') {
-        const cw = Math.min(W, K.textMaxW || 680);
-        drawPageText(c, G.page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
       }
     }
 
@@ -197,8 +192,7 @@
 
     /* ---------- 뷰어에 노출하는 인터페이스 ---------- */
     return {
-      mount(si, page) {
-        if (page) G.page = page;
+      mount(si) {
         if (!G.live) {
           G.live = true; dropTex(si); G.last = performance.now();
           if (!G.raf) G.raf = requestAnimationFrame(frame);
