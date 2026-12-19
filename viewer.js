@@ -36,21 +36,27 @@
     /* ===== 2. 상태 ===== */
     const sr = $('sr'), prev = $('prev'), next = $('next');
     let curId = PAGES[0].id, mode = C.defaultLang, showUI = true, W = 0, H = 0, DPR = 1, SAFE = [0, 0];
-    let LO = null, SCREENS = [], cur = 0, busy = false, drag = null, moved = false, down = false, pending = [], GM, fontTimer = 0;
+    let LO = null, SCREENS = [], cur = 0, busy = false, drag = null, moved = false, down = false, pending = [], GM;
     const IMGS = {}, texCache = new Map();
     const pageText = p => p[mode];
 
     /* ===== 3. 레이아웃 (1쪽 / 2쪽 펼침 / 게임 배경) ===== */
+    function gameFocusX() {  // 세로 화면에서 배경의 어느 가로 위치를 중앙에 둘지 (0~1)
+      if (C.game.focusX !== 'monsters') return C.game.focusX;
+      const xs = GAME.monsters.flatMap(m => [m.cx - m.w / 2, m.cx + m.w / 2]);
+      return (Math.min(...xs) + Math.max(...xs)) / 2;
+    }
     function computeLayout() {
       const ratio = k => IMGS[k] ? IMGS[k].naturalWidth / IMGS[k].naturalHeight : 0;
       const two = W >= C.layout.twoPageMinWidth && W / H >= C.layout.twoPageMinRatio;
       const ca = ratio('cover') || C.layout.coverAspect, ga = ratio('gbg') || GAME.bgAspect;
       let gw = W, gh = W / ga; if (gh < H) { gh = H; gw = H * ga; }
+      const gx = Math.max(W - gw, Math.min(0, W / 2 - gameFocusX() * gw));  // 화면을 덮는 범위 안에서 몬스터 쪽으로 이동
       const fitW = H * ca > W, cw = fitW ? W : H * ca, ch = fitW ? W / ca : H;
       const center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
       return {
         two, center,
-        game: { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh },
+        game: { x: gx, y: (H - gh) / 2, w: gw, h: gh },
         left: two ? { x: 0, y: 0, w: W / 2, h: H } : center,
         right: two ? { x: W / 2, y: 0, w: W / 2, h: H } : center
       };
@@ -111,10 +117,8 @@
       }
       ctx.restore();
     }
-    function drawPageText(ctx, p, r, opt) {
-      const forceShow = !!(opt && opt.forceShow);
-      if (!showUI && !forceShow) return;
-      const t = pageText(p); if (!t) return;
+    function drawPageText(ctx, p, r) {
+      const t = showUI && pageText(p); if (!t) return;
       const cvr = C.page.cover, S = C.page.story;
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = TH.ink;
       if (p.type === 'cover') {
@@ -128,16 +132,16 @@
       ctx.font = '600 ' + fs + 'px ' + TH.fontStack;
       const m = Math.max(S.marginMin, r.w * S.marginRatio), lines = wrap(ctx, t, r.w - 2 * m - S.innerPad);
       const ch = lines.length * lh + S.boxPadY;
-      const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + S.bottomGapTwo : S.bottomGapOne + SAFE[1]) - ch);
+      const cy = r.y + r.h - (LO.two ? m + S.bottomGapTwo : S.bottomGapOne + SAFE[1]) - ch;
       ctx.save(); ctx.shadowColor = S.shadow; ctx.shadowBlur = S.shadowBlur; ctx.shadowOffsetY = S.shadowY;
       ctx.fillStyle = S.bg; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, S.radius); ctx.fill(); ctx.restore();
       ctx.fillStyle = TH.ink;
       lines.forEach((l, k) => glow(ctx, l, r.x + r.w / 2, cy + S.textTop + k * lh + lh * S.baseline));
     }
     function drawGameScreen(ctx, page) {
-      game().drawStaticBoard(ctx, page);
+      game().drawStaticBoard(ctx);
       const cw = Math.min(W, C.game.textMaxW);
-      drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
+      drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H });
     }
     function drawScreen(si) {
       const s = SCREENS[si], c = document.createElement('canvas'), ps = s.ids.map(i => PAGE_BY_ID[i]);
@@ -159,6 +163,7 @@
     }
 
     /* ===== 6. WebGL 페이지 컬 ===== */
+
     const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
     const U = {}; let glOK = false, ctx2 = null;
     const VS = 'attribute vec2 a;varying vec2 v;void main(){v=vec2((a.x+1.)*.5,(1.-a.y)*.5);gl_Position=vec4(a,0.,1.);}';
@@ -276,7 +281,7 @@
       prev.disabled = cur === 0; next.disabled = cur === SCREENS.length - 1;
       if (!msg.dataset.err) msg.style.display = 'none';
       sr.textContent = s.ids.map(i => pageText(PAGE_BY_ID[i])).join('\n');
-      p0.type === 'game' ? enterGame(p0) : leaveGame();
+      p0.type === 'game' ? enterGame() : leaveGame();
       renderStatic();
     }
     function anim(T, from, to, done) {
@@ -307,15 +312,10 @@
       if (!busy && !drag && SCREENS.length) settle();
     }
     function relayout() {
-      const vv = window.visualViewport;
-      const vw = vv ? Math.round(vv.width) : innerWidth;
-      const vh = vv ? Math.round(vv.height) : innerHeight;
-      W = app.clientWidth || vw;
-      H = app.clientHeight || vh;
+      W = app.clientWidth; H = app.clientHeight;
       DPR = Math.min(C.layout.maxDpr, devicePixelRatio || 1);
       if (W * H * DPR * DPR > C.layout.maxPixels) DPR = Math.sqrt(C.layout.maxPixels / (W * H));
-      cv.width = gcv.width = Math.max(1, Math.round(W * DPR));
-      cv.height = gcv.height = Math.max(1, Math.round(H * DPR));
+      cv.width = gcv.width = Math.round(W * DPR); cv.height = gcv.height = Math.round(H * DPR);
       const d = document.body.appendChild(document.createElement('div'));
       d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
       const cs = getComputedStyle(d); SAFE = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0]; d.remove();
@@ -367,55 +367,30 @@
     function game() {
       return GM ||= window.BOOK_GAMES[C.game.module]({
         canvas: gcv, images: IMGS, gameConfig: GAME, ui: UI.game,
-        getView: () => ({ W, H, DPR, layout: LO, lang: mode, safe: SAFE }),
-        onNext: () => turn('next'), onDirtyScreen: dropTex,
-        drawPageText: (ctx, p, r, opt) => drawPageText(ctx, p, r, { ...(opt || {}), forceShow: true })
+        getView: () => ({ W, H, DPR, layout: LO, lang: mode }),
+        onNext: () => turn('next'), onDirtyScreen: dropTex
       });
     }
-    function enterGame(page) {
-      const wasOff = app.classList.contains('ui-off') || !showUI;
+    function enterGame() {
       app.classList.remove('ui-off'); app.classList.add('game-live');
-      game().mount(cur, page);
-      if (wasOff) dropTex(cur);
+      game().mount(cur);
+      if (!showUI) dropTex(cur);
     }
     function leaveGame() {
       app.classList.remove('game-live'); app.classList.toggle('ui-off', !showUI);
       GM?.unmount(cur);
     }
 
-    /* ===== 8. 부팅 (이미지·전체 본문 폰트 로드 후 시작) ===== */
+    /* ===== 8. 부팅 (이미지·폰트 로드 후 시작) ===== */
     if (BOOK.title?.en) document.title = fill(BOOK.title.en, 'en');
     setMode(C.defaultLang);
-
-    const allText = [
-      BOOK.title?.ko, BOOK.title?.en, NAME.ko, NAME.en, NAME.call,
-      ...Object.values(UI.labels?.ko || {}), ...Object.values(UI.labels?.en || {}),
-      ...PAGES.map(p => (p.ko || '') + (p.en || ''))
-    ].filter(Boolean).join('');
-    const uniqueChars = [...new Set(allText.replace(/\s+/g, ''))].join('') || '가나다라마바사아자차카타파하';
-
     const imgsReady = Promise.all(Object.entries(ASSET).map(([k, src]) => new Promise(r => {
       const im = new Image(); im.onload = () => { IMGS[k] = im; r(); }; im.onerror = r; im.src = src;
     })));
     const fontReady = document.fonts?.load
-      ? Promise.all(['400 20px', '600 24px', '700 24px'].map(f => document.fonts.load(f + ' "' + TH.fontName + '"', uniqueChars)).concat(document.fonts.ready)).catch(() => {})
+      ? Promise.all(['700 24px', '400 20px'].map(f => document.fonts.load(f + ' "' + TH.fontName + '"')).concat(document.fonts.ready)).catch(() => {})
       : Promise.resolve();
-
-    function refreshFonts() {
-      clearTimeout(fontTimer);
-      fontTimer = setTimeout(() => {
-        clearTex();
-        if (!SCREENS.length || busy || drag) return;
-        if (SCREENS[cur]?.kind === 'game') { dropTex(cur); GM?.refresh(); }
-        renderStatic();
-      }, 80);
-    }
-    document.fonts?.addEventListener?.('loadingdone', refreshFonts);
-
     imgsReady.then(relayout);
-    Promise.all([imgsReady, fontReady]).then(() => {
-      if (W && H) relayout();
-      refreshFonts();
-    });
+    Promise.all([imgsReady, fontReady]).then(relayout);
   }
 })();
