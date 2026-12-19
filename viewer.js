@@ -1,127 +1,87 @@
-/* 이북 뷰어 (data/book.json + images/ 를 읽어서 그려요)
-   뷰어 코드는 보통 수정할 필요가 없어요. 글은 data/book.json, 그림은 images/ 폴더를 바꾸세요. */
-   window.startViewer = function (DATA) {
-    /* =====================================================================
-       1. DATA  — book.json (pages, spreads) + assets (id -> image)
-       ===================================================================== */
-    const BOOK = DATA, ASSET = DATA.assets, GAME = DATA.game, UI = DATA.ui || {};
-    const resolveAsset = p => (window.__ASSET_DATA__ && window.__ASSET_DATA__[p]) || p;
+/* 이북 뷰어 — 동작 설정은 config.js, 글/이미지는 data/book.json 에서만 바꾸세요. */
+(() => {
+  const C = window.CONFIG, TH = C.theme, $ = id => document.getElementById(id);
+  const app = $('app'), cv = $('cv'), gcv = $('gcv'), msg = $('msg');
+
+  function showMsg(s, fatal) { msg.style.display = 'flex'; if (fatal) msg.dataset.err = '1'; msg.textContent = s; }
+  addEventListener('error', e => showMsg(C.text.viewerError + '\n(' + (e.message || '오류') + ')'));
+  addEventListener('unhandledrejection', e => showMsg(C.text.viewerError + '\n(' + (e.reason?.message || e.reason || '오류') + ')'));
+
+  (async () => {
+    try {
+      const res = await fetch(C.dataUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      start(await res.json());
+    } catch (err) { showMsg(C.text.loadError + '\n(' + (err.message || '오류') + ')', true); }
+  })();
+
+  function start(BOOK) {
+    const { assets: ASSET, game: GAME, ui: UI, spreads } = BOOK;
+
+    /* ===== 1. 데이터 · 개인화 (이름 + 한국어 조사) ===== */
     const QS = new URLSearchParams(location.search);
-    /* ---- personalization: Korean name + josa --------------------------- */
-    const CH = { ko: QS.get('name') || BOOK.child.ko, en: QS.get('en') || BOOK.child.en };
-    function hasJong(n) { const c = n.trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; }
-    function josa(n, pair) {
-      if (pair === '으로/로') {
-        const c = n.trim().slice(-1).charCodeAt(0);
-        const r = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 8;
-        return hasJong(n) && !r ? '으로' : '로';
-      }
-      const a = pair.split('/');
-      return hasJong(n) ? a[0] : a[1];
-    }
-    CH.call = QS.get('call') || (hasJong(CH.ko) ? CH.ko + '이' : CH.ko);
-    function fill(t, lang) {
-      if (!t) return '';
-      if (lang !== 'ko') return t.replace(/\{n(?::[^}]+)?\}/g, CH.en);
-      const c = CH.call;
-      return t.replace(/\{n(?::([^}]+))?\}/g, (m, j) => j ? c + josa(c, j) : c);
-    }
+    const jong = n => { const c = n.trim().slice(-1).charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? c % 28 : -1; };
+    const josa = (n, pair) => { const j = jong(n), [a, b] = pair.split('/'); return j > 0 && !(pair === '으로/로' && j === 8) ? a : b; };
+    const NAME = { ko: QS.get('name') || BOOK.child.ko, en: QS.get('en') || BOOK.child.en };
+    NAME.call = QS.get('call') || (jong(NAME.ko) > 0 ? NAME.ko + '이' : NAME.ko);
+    const fill = (t, lang) => !t ? '' : t.replace(/\{n(?::([^}]+))?\}/g, (_, j) =>
+      lang === 'ko' ? NAME.call + (j ? josa(NAME.call, j) : '') : NAME.en);
+
     const PAGES = BOOK.pages.map(p => ({ ...p, ko: fill(p.ko, 'ko'), en: fill(p.en, 'en') }));
     const PAGE_BY_ID = Object.fromEntries(PAGES.map(p => [p.id, p]));
-    const SPREAD_BY_ID = Object.fromEntries(BOOK.spreads.map(s => [s.id, s]));
-    const STORY_N = PAGES.filter(p => p.type === 'story').length;
-    const FONT = '"Gowun Batang","Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
-    const LABELS = UI.labels || {
-      ko: { cover: '표지', endpaper: '속표지', endpaper2: '뒷속표지', back: '뒤표지', game: '양치 게임' },
-      en: { cover: 'Cover', endpaper: 'Front endpaper', endpaper2: 'Back endpaper', back: 'Back cover', game: 'Brushing game' }
-    };
-  
-    /* =====================================================================
-       2. STATE  — current page id, language, layout
-       ===================================================================== */
-    const app = document.getElementById('app'), cv = document.getElementById('cv'), gcv = document.getElementById('gcv'), sr = document.getElementById('sr');
-    const prev = document.getElementById('prev'), next = document.getElementById('next'), lk = document.getElementById('lk'), le = document.getElementById('le');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let curId = PAGES[0].id, mode = 'ko', showUI = true, W = 0, H = 0, DPR = 1, SAFE = [0, 0], LO = null, SCREENS = [], busy = false, drag = null, moved = false, pendingTurns = [];
+    const SPREAD_BY_ID = Object.fromEntries(spreads.map(s => [s.id, s]));
+    const STORY = PAGES.filter(p => p.type === 'story');
+    const STORY_NO = Object.fromEntries(STORY.map((p, i) => [p.id, i + 1]));
+
+    /* ===== 2. 상태 ===== */
+    const sr = $('sr'), prev = $('prev'), next = $('next');
+    let curId = PAGES[0].id, mode = C.defaultLang, showUI = true, W = 0, H = 0, DPR = 1, SAFE = [0, 0];
+    let LO = null, SCREENS = [], cur = 0, busy = false, drag = null, moved = false, down = false, pending = [], GM, fontTimer = 0;
     const IMGS = {}, texCache = new Map();
-  
-    /* =====================================================================
-       3. LAYOUT ENGINE  — one page vs two-page spread, aspect-safe
-       ===================================================================== */
-    function aspects() {
-      const s = IMGS[BOOK.spreads[0].image], c = IMGS[PAGES[0].image];
+    const pageText = p => p[mode];
+
+    /* ===== 3. 레이아웃 (1쪽 / 2쪽 펼침 / 게임 배경) ===== */
+    function computeLayout() {
+      const ratio = k => IMGS[k] ? IMGS[k].naturalWidth / IMGS[k].naturalHeight : 0;
+      const two = W >= C.layout.twoPageMinWidth && W / H >= C.layout.twoPageMinRatio;
+      const ca = ratio('cover') || C.layout.coverAspect, ga = ratio('gbg') || GAME.bgAspect;
+      let gw = W, gh = W / ga; if (gh < H) { gh = H; gw = H * ga; }
+      const fitW = H * ca > W, cw = fitW ? W : H * ca, ch = fitW ? W / ca : H;
+      const center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
       return {
-        page: s ? s.naturalWidth / (2 * s.naturalHeight) : BOOK.pageAspect,
-        cover: c ? c.naturalWidth / c.naturalHeight : BOOK.coverAspect
+        two, center,
+        game: { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh },
+        left: two ? { x: 0, y: 0, w: W / 2, h: H } : center,
+        right: two ? { x: W / 2, y: 0, w: W / 2, h: H } : center
       };
     }
-    function computeLayout() {
-      const a = aspects();
-      const ca = (IMGS.cover && IMGS.cover.naturalWidth / IMGS.cover.naturalHeight) || BOOK.coverAspect;
-      const two = W >= 640 && W / H >= 1.0;
-      const o = { two, ca };
-      o.stage = { x: 0, y: 0, w: W, h: H };
-  
-      const ga = IMGS.gbg ? IMGS.gbg.naturalWidth / IMGS.gbg.naturalHeight : GAME.bgAspect;
-      let gw = W, gh = W / ga;
-      if (gh < H) { gh = H; gw = H * ga; }
-      o.game = { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh };
-  
-      const cw0 = H * ca;
-      const useFitW = cw0 > W;
-      const cw = useFitW ? W : cw0;
-      const ch = useFitW ? W / ca : H;
-      o.center = { x: (W - cw) / 2, y: (H - ch) / 2, w: cw, h: ch };
-      o.page = o.center;
-  
-      if (two) {
-        o.left = { x: 0, y: 0, w: W / 2, h: H };
-        o.right = { x: W / 2, y: 0, w: W / 2, h: H };
-      } else {
-        o.left = o.center;
-        o.right = o.center;
-      }
-  
-      return o;
-    }
-  
-    /* =====================================================================
-       4. NAVIGATION MODEL  — pages -> screens (1 page or 1 spread)
-       ===================================================================== */
+
+    /* ===== 4. 내비게이션 모델 (페이지 → 화면 1장 또는 펼침 1장) ===== */
     function buildScreens(two) {
-      if (!two) return PAGES.map(p => ({ ids: [p.id], kind: p.type === 'game' ? 'game' : 'single' }));
       const out = [], seen = new Set();
-      PAGES.forEach(p => {
-        if (seen.has(p.id)) return;
-        if (p.type === 'game') { seen.add(p.id); out.push({ ids: [p.id], kind: 'game' }); return; }
-        if (p.spread) { const s = SPREAD_BY_ID[p.spread]; s.pages.forEach(i => seen.add(i)); out.push({ ids: s.pages.slice(), kind: 'spread' }); }
-        else { seen.add(p.id); out.push({ ids: [p.id], kind: 'single' }); }
-      });
+      for (const p of PAGES) {
+        if (seen.has(p.id)) continue;
+        const ids = two && p.spread ? SPREAD_BY_ID[p.spread].pages : [p.id];
+        ids.forEach(i => seen.add(i));
+        out.push({ ids, kind: p.type === 'game' ? 'game' : ids.length > 1 ? 'spread' : 'single' });
+      }
       return out;
     }
-    function screenIndexOf(id) { const k = SCREENS.findIndex(s => s.ids.includes(id)); return k < 0 ? 0 : k; }
-    let cur = 0; // index into SCREENS
     function pageLabel(s) {
-      const ids = s.ids, ps = ids.map(i => PAGE_BY_ID[i]);
-      const st = ps.filter(p => p.type === 'story');
-      if (st.length) {
-        const nums = st.map(p => PAGES.filter(q => q.type === 'story').indexOf(p) + 1);
-        return (nums.length > 1 ? nums[0] + '–' + nums[1] : nums[0]) + ' / ' + STORY_N;
-      }
-      return LABELS[mode][ps[0].label] || '';
+      const ps = s.ids.map(i => PAGE_BY_ID[i]);
+      if (ps[0].type !== 'story') return UI.labels[mode][ps[0].label] || '';
+      const n = ps.map(p => STORY_NO[p.id]);
+      return (n.length > 1 ? n[0] + '–' + n[1] : n[0]) + ' / ' + STORY.length;
     }
-  
-    /* =====================================================================
-       5. PAGE RENDERER  — draws one screen into a stage-size canvas
-       ===================================================================== */
+
+    /* ===== 5. 페이지 렌더러 (화면 1장을 캔버스에 그림) ===== */
     function wrap(ctx, text, maxW) {
       const out = [];
       text.split('\n').forEach(par => {
         let line = '';
         par.split(' ').forEach(w => {
           const t = line ? line + ' ' + w : w;
-          if (!line || ctx.measureText(t).width <= maxW) line = t;
-          else { out.push(line); line = w; }
+          if (!line || ctx.measureText(t).width <= maxW) line = t; else { out.push(line); line = w; }
         });
         out.push(line);
       });
@@ -132,36 +92,22 @@
       ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
       ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     }
-    function glow(ctx, s, x, y) { ctx.shadowColor = 'rgba(251,245,234,.9)'; ctx.shadowBlur = 3; ctx.fillText(s, x, y); ctx.shadowBlur = 0; }
-    function pageText(p) { return mode === 'ko' ? p.ko : p.en; }
-    function coverFit(ctx, im, r, fx, fy, sx0, sw0) {
-      const iw = sw0 || im.naturalWidth, ih = im.naturalHeight, k = Math.max(r.w / iw, r.h / ih), sw = r.w / k, sh = r.h / k;
-      ctx.drawImage(im, (sx0 || 0) + (iw - sw) * fx, (ih - sh) * fy, sw, sh, r.x, r.y, r.w, r.h);
+    function glow(ctx, s, x, y) { ctx.shadowColor = C.page.glow.color; ctx.shadowBlur = C.page.glow.blur; ctx.fillText(s, x, y); ctx.shadowBlur = 0; }
+    function coverFit(ctx, im, r, fx, fy, sx0 = 0, sw0 = im.naturalWidth) {
+      const ih = im.naturalHeight, k = Math.max(r.w / sw0, r.h / ih), sw = r.w / k, sh = r.h / k;
+      ctx.drawImage(im, sx0 + (sw0 - sw) * fx, (ih - sh) * fy, sw, sh, r.x, r.y, r.w, r.h);
     }
     function drawPageArt(ctx, p, r) {
+      const A = C.page.art, story = p.type === 'story', im = IMGS[story ? SPREAD_BY_ID[p.spread].image : p.image];
       ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-      const key = p.type === 'story' ? SPREAD_BY_ID[p.spread].image : p.image, im = key && IMGS[key];
-      if (im) {
-        if (p.type === 'story') {
-          const left = p.position === 'left';
-          if (LO.two) {
-            const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), sw = W / k, sh = H / k, sx0 = (im.naturalWidth - sw) / 2, sy0 = (im.naturalHeight - sh) * .4;
-            ctx.drawImage(im, sx0 + (left ? 0 : sw / 2), sy0, sw / 2, sh, r.x, r.y, r.w, r.h);
-          } else {
-            const half = im.naturalWidth / 2;
-            coverFit(ctx, im, r, left ? .8 : .2, .4, left ? 0 : half, half);
-          }
-        } else coverFit(ctx, im, r, .5, .4);
-      } else {
-        const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
-        if (p.type === 'story') { g.addColorStop(0, '#f1c3a5'); g.addColorStop(1, '#a8bca0'); }
-        else { g.addColorStop(0, '#f7f0e1'); g.addColorStop(1, '#e2d6bd'); }
-        ctx.fillStyle = g; ctx.fillRect(r.x, r.y, r.w, r.h);
-        if (p.type === 'story') {
-          ctx.fillStyle = 'rgba(70,62,50,.75)'; ctx.textAlign = 'center'; ctx.font = '13px ' + FONT;
-          ctx.fillText('PAGE ' + (PAGES.filter(q => q.type === 'story').indexOf(p) + 1), r.x + r.w / 2, r.y + r.h * .38);
-          wrap(ctx, SPREAD_BY_ID[p.spread].scene || '', r.w - 48).forEach((l, k) => ctx.fillText(l, r.x + r.w / 2, r.y + r.h * .38 + 22 + k * 18));
-        }
+      if (!im) { ctx.fillStyle = TH.paper; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      else if (!story) coverFit(ctx, im, r, .5, A.focusY);
+      else {
+        const left = p.position === 'left', iw = im.naturalWidth, ih = im.naturalHeight;
+        if (LO.two) {
+          const k = Math.max(W / iw, H / ih), sw = W / k, sh = H / k;
+          ctx.drawImage(im, (iw - sw) / 2 + (left ? 0 : sw / 2), (ih - sh) * A.focusY, sw / 2, sh, r.x, r.y, r.w, r.h);
+        } else coverFit(ctx, im, r, left ? A.focusXLeft : A.focusXRight, A.focusY, left ? 0 : iw / 2, iw / 2);
       }
       ctx.restore();
     }
@@ -169,52 +115,52 @@
       const forceShow = !!(opt && opt.forceShow);
       if (!showUI && !forceShow) return;
       const t = pageText(p); if (!t) return;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#3E3A34';
+      const cvr = C.page.cover, S = C.page.story;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = TH.ink;
       if (p.type === 'cover') {
-        const fs = Math.max(26, Math.min(46, r.w / 12)) * (mode === 'ko' ? 1 : .8), lh = fs * 1.35;
-        ctx.font = '600 ' + fs + 'px ' + FONT;
-        const lines = wrap(ctx, t, r.w - 40);
-        let y = r.y + SAFE[0] + 44 + fs;
-        lines.forEach(l => { glow(ctx, l, r.x + r.w / 2, y); y += lh; });
+        const fs = Math.max(cvr.minFont, Math.min(cvr.maxFont, r.w / cvr.widthDiv)) * (mode === 'ko' ? 1 : cvr.enScale);
+        ctx.font = '600 ' + fs + 'px ' + TH.fontStack;
+        let y = r.y + SAFE[0] + cvr.top + fs;
+        wrap(ctx, t, r.w - cvr.sidePad).forEach(l => { glow(ctx, l, r.x + r.w / 2, y); y += fs * cvr.lineHeight; });
         return;
       }
-      const fs = Math.max(18, Math.min(26, r.w / 21)), lh = fs * 1.65;
-      ctx.font = '600 ' + fs + 'px ' + FONT;
-      const m = Math.max(12, r.w * .03), lines = wrap(ctx, t, r.w - 2 * m - 36), ch = lines.length * lh + 32;
-      const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + 8 : 76 + SAFE[1]) - ch);
-      ctx.save(); ctx.shadowColor = 'rgba(60,50,30,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
-      ctx.fillStyle = 'rgba(246,238,224,.82)'; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, 20); ctx.fill(); ctx.restore();
-      ctx.fillStyle = '#3E3A34';
-      lines.forEach((l, k) => glow(ctx, l, r.x + r.w / 2, cy + 16 + k * lh + lh * .72));
+      const fs = Math.max(S.minFont, Math.min(S.maxFont, r.w / S.widthDiv)), lh = fs * S.lineHeight;
+      ctx.font = '600 ' + fs + 'px ' + TH.fontStack;
+      const m = Math.max(S.marginMin, r.w * S.marginRatio), lines = wrap(ctx, t, r.w - 2 * m - S.innerPad);
+      const ch = lines.length * lh + S.boxPadY;
+      const cy = (opt && opt.top != null) ? opt.top : (r.y + r.h - (LO.two ? m + S.bottomGapTwo : S.bottomGapOne + SAFE[1]) - ch);
+      ctx.save(); ctx.shadowColor = S.shadow; ctx.shadowBlur = S.shadowBlur; ctx.shadowOffsetY = S.shadowY;
+      ctx.fillStyle = S.bg; rr(ctx, r.x + m, cy, r.w - 2 * m, ch, S.radius); ctx.fill(); ctx.restore();
+      ctx.fillStyle = TH.ink;
+      lines.forEach((l, k) => glow(ctx, l, r.x + r.w / 2, cy + S.textTop + k * lh + lh * S.baseline));
+    }
+    function drawGameScreen(ctx, page) {
+      game().drawStaticBoard(ctx, page);
+      const cw = Math.min(W, C.game.textMaxW);
+      drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
     }
     function drawScreen(si) {
-      const s = SCREENS[si], c = document.createElement('canvas');
+      const s = SCREENS[si], c = document.createElement('canvas'), ps = s.ids.map(i => PAGE_BY_ID[i]);
       c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
       const ctx = c.getContext('2d'); ctx.scale(DPR, DPR);
-      ctx.fillStyle = '#F3EBDC'; ctx.fillRect(0, 0, W, H);
-      const ps = s.ids.map(i => PAGE_BY_ID[i]);
-      if (s.kind === 'game') { drawGameScreen(ctx, ps[0]); return c; }
-      if (LO.two && s.kind === 'spread') {
+      ctx.fillStyle = TH.paper; ctx.fillRect(0, 0, W, H);
+      if (s.kind === 'game') drawGameScreen(ctx, ps[0]);
+      else if (LO.two && s.kind === 'spread') {
+        const sp = C.page.spine, w = sp.width;
         drawPageArt(ctx, ps[0], LO.left); drawPageArt(ctx, ps[1], LO.right);
-        const g1 = ctx.createLinearGradient(W / 2 - 26, 0, W / 2, 0);
-        g1.addColorStop(0, 'rgba(40,28,12,0)'); g1.addColorStop(1, 'rgba(40,28,12,.13)');
-        ctx.fillStyle = g1; ctx.fillRect(W / 2 - 26, 0, 26, H);
-        const g2 = ctx.createLinearGradient(W / 2, 0, W / 2 + 26, 0);
-        g2.addColorStop(0, 'rgba(40,28,12,.15)'); g2.addColorStop(1, 'rgba(40,28,12,0)');
-        ctx.fillStyle = g2; ctx.fillRect(W / 2, 0, 26, H);
+        [[W / 2 - w, W / 2, 0, sp.alphaLeft], [W / 2, W / 2 + w, sp.alphaRight, 0]].forEach(([x0, x1, a0, a1]) => {
+          const g = ctx.createLinearGradient(x0, 0, x1, 0);
+          g.addColorStop(0, `rgba(${sp.rgb},${a0})`); g.addColorStop(1, `rgba(${sp.rgb},${a1})`);
+          ctx.fillStyle = g; ctx.fillRect(x0, 0, w, H);
+        });
         drawPageText(ctx, ps[0], LO.left); drawPageText(ctx, ps[1], LO.right);
-      } else {
-        const r = LO.two ? LO.center : LO.page;
-        drawPageArt(ctx, ps[0], r); drawPageText(ctx, ps[0], r);
-      }
+      } else { drawPageArt(ctx, ps[0], LO.center); drawPageText(ctx, ps[0], LO.center); }
       return c;
     }
-  
-    /* =====================================================================
-       6. WEBGL PAGE-CURL  — leaf rect, fold line, diagonal peel
-       ===================================================================== */
+
+    /* ===== 6. WebGL 페이지 컬 ===== */
     const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
-    let U = {}, glOK = false, ctx2 = null;
+    const U = {}; let glOK = false, ctx2 = null;
     const VS = 'attribute vec2 a;varying vec2 v;void main(){v=vec2((a.x+1.)*.5,(1.-a.y)*.5);gl_Position=vec4(a,0.,1.);}';
     const FS = `precision highp float;
     uniform sampler2D uA,uB;uniform vec2 uSize,uN,uP;uniform vec4 uLeaf;uniform float uF,uR,uMode,uFlip,uProg;varying vec2 v;
@@ -252,161 +198,156 @@
         const pr = gl.createProgram();
         gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
         gl.linkProgram(pr); gl.useProgram(pr);
-        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
         ['uA', 'uB', 'uSize', 'uN', 'uP', 'uLeaf', 'uF', 'uR', 'uMode', 'uFlip', 'uProg'].forEach(k => U[k] = gl.getUniformLocation(pr, k));
         glOK = true;
       } catch (e) { console.error(e); }
     }
-    if (!glOK) ctx2 = cv.getContext('2d');
+    if (!glOK) ctx2 = cv.getContext('2d');  // WebGL 불가 시 단순 페이드
+
+    function dropTex(si) {
+      const o = texCache.get(si); if (!o) return;
+      if (glOK) gl.deleteTexture(o.t);
+      texCache.delete(si);
+    }
+    function clearTex() { [...texCache.keys()].forEach(dropTex); }
     function tex(si) {
       si = Math.max(0, Math.min(SCREENS.length - 1, si));
-      let t = texCache.get(si); if (t) return t;
-      const c = drawScreen(si);
+      if (texCache.has(si)) return texCache.get(si);
+      const c = drawScreen(si); let t = { c };
       if (glOK) {
         const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
         [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]
           .forEach(a => gl.texParameteri(gl.TEXTURE_2D, a[0], a[1]));
         t = { t: x };
-      } else t = { c };
-      texCache.set(si, t);
-      while (texCache.size > 6) {
-        const k = texCache.keys().next().value, o = texCache.get(k);
-        if (glOK && o.t) gl.deleteTexture(o.t);
-        texCache.delete(k);
       }
+      texCache.set(si, t);
+      while (texCache.size > C.turn.cache) dropTex(texCache.keys().next().value);
       return t;
     }
-    function clearTex() { if (glOK) texCache.forEach(o => gl.deleteTexture(o.t)); texCache.clear(); }
     function makeTransition(from, to) {
       const X = SCREENS[from], Y = SCREENS[to], nextDir = to > from;
       const spreadMode = LO.two && X.kind === 'spread' && Y.kind === 'spread';
       let leaf;
       if (!LO.two || X.kind === 'game') leaf = { x: 0, y: 0, w: W, h: H };
-      else if (spreadMode) leaf = nextDir ? LO.right : LO.left;
-      else leaf = X.kind === 'spread' ? (nextDir ? LO.right : LO.left) : LO.center;
+      else if (spreadMode || X.kind === 'spread') leaf = nextDir ? LO.right : LO.left;
+      else leaf = LO.center;
       const flip = !nextDir;
-      if (flip) leaf = { x: W - leaf.x - leaf.w, y: leaf.y, w: leaf.w, h: leaf.h };
-      return { from, to, next: nextDir, flip, spreadMode, leaf };
+      if (flip) leaf = { ...leaf, x: W - leaf.x - leaf.w };
+      return { from, to, flip, spreadMode, leaf };
     }
-    const AL0 = 14 * Math.PI / 180;
     function renderT(T, p) {
-      const A = tex(T.from), B = tex(T.to), lf = T.leaf;
-      if (glOK) {
-        gl.viewport(0, 0, cv.width, cv.height);
-        const env = Math.sin(Math.PI * p); let al, f, R;
-        if (T.spreadMode) {
-          al = AL0 * (1 - p); R = lf.w * .2 * Math.pow(env, .8);
-          f = (lf.w * Math.cos(al) + lf.h / 2 * Math.sin(al)) * (1 - p);
-        } else {
-          al = AL0; R = lf.w * (.085 + .05 * env);
-          const f0 = lf.w * Math.cos(al) + lf.h / 2 * Math.sin(al);
-          const f1 = -(lf.x + lf.h / 2 * Math.sin(al) + lf.w * .15 + 10);
-          f = f0 + (f1 - f0) * p;
-        }
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(U.uA, 0);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.uniform1i(U.uB, 1);
-        gl.uniform2f(U.uSize, W, H); gl.uniform2f(U.uN, Math.cos(al), Math.sin(al)); gl.uniform2f(U.uP, lf.x, lf.y + lf.h / 2);
-        gl.uniform4f(U.uLeaf, lf.x, lf.y, lf.x + lf.w, lf.y + lf.h); gl.uniform1f(U.uF, f); gl.uniform1f(U.uR, R);
-        gl.uniform1f(U.uMode, T.spreadMode ? 1 : 0); gl.uniform1f(U.uFlip, T.flip ? 1 : 0); gl.uniform1f(U.uProg, p);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      } else {
-        const c = ctx2; c.clearRect(0, 0, cv.width, cv.height);
-        c.globalAlpha = 1; c.drawImage(A.c, 0, 0, cv.width, cv.height);
-        c.globalAlpha = p; c.drawImage(B.c, 0, 0, cv.width, cv.height);
-        c.globalAlpha = 1;
+      const A = tex(T.from), B = tex(T.to), lf = T.leaf, K = C.turn.curl;
+      if (!glOK) {
+        ctx2.clearRect(0, 0, cv.width, cv.height);
+        ctx2.globalAlpha = 1; ctx2.drawImage(A.c, 0, 0, cv.width, cv.height);
+        ctx2.globalAlpha = p; ctx2.drawImage(B.c, 0, 0, cv.width, cv.height);
+        ctx2.globalAlpha = 1; return;
       }
+      gl.viewport(0, 0, cv.width, cv.height);
+      const env = Math.sin(Math.PI * p), a0 = K.deg * Math.PI / 180; let al, f, R;
+      if (T.spreadMode) {
+        al = a0 * (1 - p); R = lf.w * K.spreadRadius * Math.pow(env, .8);
+        f = (lf.w * Math.cos(al) + lf.h / 2 * Math.sin(al)) * (1 - p);
+      } else {
+        al = a0; R = lf.w * (K.flatRadius + K.flatRadiusGrow * env);
+        const f0 = lf.w * Math.cos(al) + lf.h / 2 * Math.sin(al);
+        const f1 = -(lf.x + lf.h / 2 * Math.sin(al) + lf.w * .15 + K.exitGap);
+        f = f0 + (f1 - f0) * p;
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(U.uA, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.uniform1i(U.uB, 1);
+      gl.uniform2f(U.uSize, W, H); gl.uniform2f(U.uN, Math.cos(al), Math.sin(al)); gl.uniform2f(U.uP, lf.x, lf.y + lf.h / 2);
+      gl.uniform4f(U.uLeaf, lf.x, lf.y, lf.x + lf.w, lf.y + lf.h); gl.uniform1f(U.uF, f); gl.uniform1f(U.uR, R);
+      gl.uniform1f(U.uMode, T.spreadMode ? 1 : 0); gl.uniform1f(U.uFlip, T.flip ? 1 : 0); gl.uniform1f(U.uProg, p);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    function renderStatic() { const T = makeTransition(cur, Math.min(cur + 1, SCREENS.length - 1)); renderT(T, 0); }
-  
-    /* =====================================================================
-       7. CONTROLLER  — settle, turn, drag, language, resize
-       ===================================================================== */
+    const renderStatic = () => renderT(makeTransition(cur, Math.min(cur + 1, SCREENS.length - 1)), 0);
+
+    /* ===== 7. 컨트롤러 (정착 · 넘김 · 드래그 · 언어 · 리사이즈) ===== */
     function settle() {
-      const s = SCREENS[cur]; curId = s.ids[0];
-      document.getElementById('label').textContent = pageLabel(s);
-      document.querySelector('#bar i').style.width = (SCREENS.length > 1 ? cur / (SCREENS.length - 1) * 100 : 0) + '%';
-      const isCover = PAGE_BY_ID[s.ids[0]].type === 'cover';
-      app.classList.toggle('is-cover', isCover); app.classList.toggle('not-cover', !isCover); app.classList.remove('busy');
-      prev.disabled = cur == 0; next.disabled = cur == SCREENS.length - 1;
-      { const m = document.getElementById('msg'); if (m && m.dataset.err !== '1') m.style.display = 'none'; }
+      const s = SCREENS[cur], p0 = PAGE_BY_ID[s.ids[0]]; curId = p0.id;
+      $('label').textContent = pageLabel(s);
+      $('bar').firstElementChild.style.width = (SCREENS.length > 1 ? cur / (SCREENS.length - 1) * 100 : 0) + '%';
+      app.classList.toggle('is-cover', p0.type === 'cover'); app.classList.remove('busy');
+      prev.disabled = cur === 0; next.disabled = cur === SCREENS.length - 1;
+      if (!msg.dataset.err) msg.style.display = 'none';
       sr.textContent = s.ids.map(i => pageText(PAGE_BY_ID[i])).join('\n');
-      if (PAGE_BY_ID[s.ids[0]].type === 'game') enterGame(PAGE_BY_ID[s.ids[0]]); else leaveGame();
+      p0.type === 'game' ? enterGame(p0) : leaveGame();
       renderStatic();
     }
     function anim(T, from, to, done) {
-      if (reduce || from == to) { renderT(T, to); done(); return; }
-      const dur = 600 * Math.abs(to - from), t0 = performance.now(); busy = true;
-      const ease = x => -(Math.cos(Math.PI * x) - 1) / 2;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === to) { renderT(T, to); done(); return; }
+      const dur = C.turn.ms * Math.abs(to - from), t0 = performance.now(); busy = true;
       (function step(now) {
-        const u = Math.min(1, (now - t0) / dur), p = from + (to - from) * ease(u); renderT(T, p);
+        const u = Math.min(1, (now - t0) / dur);
+        renderT(T, from + (to - from) * (1 - Math.cos(Math.PI * u)) / 2);
         if (u < 1) requestAnimationFrame(step); else { busy = false; done(); }
       })(t0);
     }
+    function beginTurn(to) {  // 넘김/드래그 공통 준비
+      if (GM?.isLive()) leaveGame();
+      if (to > cur && SCREENS[to].kind === 'game') GM?.reset(true);
+      app.classList.add('busy'); tex(cur); tex(to);
+      return makeTransition(cur, to);
+    }
     function turn(dir) {
       if (drag) return;
-      if (busy) { if (pendingTurns.length < 12) pendingTurns.push(dir); return; }
-      const to = cur + (dir == 'next' ? 1 : -1); if (to < 0 || to >= SCREENS.length) return;
-      if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.isLive === 'function' && window.__ACTIVE_GAME_MOD.isLive()) leaveGame();
-      if (SCREENS[to].ids[0] === 'game' && to > cur && window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.reset === 'function') window.__ACTIVE_GAME_MOD.reset(true);
-      app.classList.add('busy'); const T = makeTransition(cur, to); tex(cur); tex(to);
-      anim(T, 0, 1, () => { cur = to; settle(); if (pendingTurns.length) { const queued = pendingTurns.shift(); turn(queued); } });
+      if (busy) { if (pending.length < C.turn.queueMax) pending.push(dir); return; }
+      const to = cur + (dir === 'next' ? 1 : -1); if (to < 0 || to >= SCREENS.length) return;
+      anim(beginTurn(to), 0, 1, () => { cur = to; settle(); if (pending.length) turn(pending.shift()); });
     }
     function setMode(m) {
-      mode = m;
-      document.documentElement.lang = m;
-      lk.setAttribute('aria-pressed', m == 'ko'); le.setAttribute('aria-pressed', m == 'en');
-      document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m == m));
-      if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.onLangChange === 'function') {
-        window.__ACTIVE_GAME_MOD.onLangChange(m);
-      }
-      clearTex();
+      mode = m; document.documentElement.lang = m;
+      document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+      GM?.refresh(); clearTex();
       if (!busy && !drag && SCREENS.length) settle();
     }
     function relayout() {
-      W = app.clientWidth; H = app.clientHeight;
-      DPR = Math.min(2, window.devicePixelRatio || 1);
-      if (W * H * DPR * DPR > 3.5e6) DPR = Math.sqrt(3.5e6 / (W * H));
-      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-      gcv.width = cv.width; gcv.height = cv.height;
-      const d = document.createElement('div');
-      d.style.cssText = 'position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
-      document.body.append(d); const cs = getComputedStyle(d);
-      SAFE = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0]; d.remove();
-      clearTex(); LO = computeLayout(); SCREENS = buildScreens(LO.two); cur = screenIndexOf(curId);
+      const vv = window.visualViewport;
+      const vw = vv ? Math.round(vv.width) : innerWidth;
+      const vh = vv ? Math.round(vv.height) : innerHeight;
+      W = app.clientWidth || vw;
+      H = app.clientHeight || vh;
+      DPR = Math.min(C.layout.maxDpr, devicePixelRatio || 1);
+      if (W * H * DPR * DPR > C.layout.maxPixels) DPR = Math.sqrt(C.layout.maxPixels / (W * H));
+      cv.width = gcv.width = Math.max(1, Math.round(W * DPR));
+      cv.height = gcv.height = Math.max(1, Math.round(H * DPR));
+      const d = document.body.appendChild(document.createElement('div'));
+      d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+      const cs = getComputedStyle(d); SAFE = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0]; d.remove();
+      clearTex(); LO = computeLayout(); SCREENS = buildScreens(LO.two);
+      cur = Math.max(0, SCREENS.findIndex(s => s.ids.includes(curId)));
       if (!busy && !drag) settle();
     }
-    document.querySelector('.clang').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
+
+    const isUI = t => t === gcv || t.closest('button,.clang,#ghud,#gbanner');
+    document.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
     prev.onclick = () => turn('prev'); next.onclick = () => turn('next');
-    lk.onclick = () => setMode('ko'); le.onclick = () => setMode('en');
+    addEventListener('keydown', e => { if (e.key === 'ArrowRight') turn('next'); if (e.key === 'ArrowLeft') turn('prev'); });
     app.addEventListener('click', e => {
       if (moved) { moved = false; return; }
-      if (busy || e.target === gcv || e.target.closest('button,.clang,#ghud,#gbanner')) return;
-      if (app.classList.contains('game-live') || (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.isLive === 'function' && window.__ACTIVE_GAME_MOD.isLive())) {
-        forceGameHudVisible(true);
-        return;
-      }
+      if (busy || isUI(e.target) || GM?.isLive()) return;
       app.classList.toggle('ui-off'); showUI = !app.classList.contains('ui-off'); clearTex(); renderStatic();
     });
-    document.onkeydown = e => { if (e.key == 'ArrowRight') turn('next'); if (e.key == 'ArrowLeft') turn('prev'); };
-    let x0 = 0, t0d = 0, down = false, y0 = 0;
+
+    let x0 = 0, y0 = 0, t0d = 0;
     app.addEventListener('pointerdown', e => {
-      if (busy || e.target === gcv || e.target.closest('button,.clang,#ghud,#gbanner')) return;
+      if (busy || isUI(e.target)) return;
       down = true; x0 = e.clientX; y0 = e.clientY; t0d = performance.now(); moved = false;
     });
     app.addEventListener('pointermove', e => {
       if (!down || busy) return;
       const dx = e.clientX - x0, dy = e.clientY - y0;
       if (!drag) {
-        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-        const dir = dx < 0 ? 'next' : 'prev', to = cur + (dir == 'next' ? 1 : -1);
+        if (Math.abs(dx) < C.turn.dragStartPx || Math.abs(dx) < Math.abs(dy)) return;
+        const to = cur + (dx < 0 ? 1 : -1);
         if (to < 0 || to >= SCREENS.length) { down = false; return; }
-        if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.isLive === 'function' && window.__ACTIVE_GAME_MOD.isLive()) leaveGame();
-        if (SCREENS[to].ids[0] === 'game' && to > cur && window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.reset === 'function') window.__ACTIVE_GAME_MOD.reset(true);
-        app.classList.add('busy'); const T = makeTransition(cur, to); tex(cur); tex(to);
-        drag = { T, to, p: 0 }; moved = true; try { app.setPointerCapture(e.pointerId); } catch (_) {}
+        drag = { T: beginTurn(to), to, p: 0 }; moved = true;
+        try { app.setPointerCapture(e.pointerId); } catch (_) {}
       }
       drag.p = Math.max(0, Math.min(1, Math.abs(dx) / (drag.T.leaf.w * .9)));
       drag.v = Math.abs(dx) / Math.max(1, performance.now() - t0d);
@@ -414,155 +355,67 @@
     });
     function endDrag() {
       if (!down) return; down = false; if (!drag) return;
-      const d = drag; drag = null;
-      const complete = d.p > .3 || d.v > .5, to = complete ? 1 : 0;
-      anim(d.T, d.p, to, () => { if (complete) cur = d.to; settle(); });
+      const d = drag, complete = d.p > C.turn.dragCompleteP || d.v > C.turn.dragCompleteV; drag = null;
+      anim(d.T, d.p, complete ? 1 : 0, () => { if (complete) cur = d.to; settle(); });
     }
     app.addEventListener('pointerup', endDrag); app.addEventListener('pointercancel', endDrag);
     addEventListener('resize', relayout);
     addEventListener('orientationchange', () => setTimeout(relayout, 180));
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
-  
-    /* =====================================================================
-       7b. GAME MODULE BRIDGE — delegates minigames to window.GAME_REGISTRY
-       ===================================================================== */
-    function dropTex(si) { const o = texCache.get(si); if (o) { if (glOK && o.t) gl.deleteTexture(o.t); texCache.delete(si); } }
-    function resolveGameKey(page) { return (page && page.gameId) || BOOK.minigame || 'brushing'; }
-    function getGameModule(page) {
-      const key = resolveGameKey(page);
-      let mod = window.__ACTIVE_GAME_MOD;
-      if (!mod || mod._key !== key) {
-        const registry = window.GAME_REGISTRY || window.BOOK_GAMES;
-        const factory = registry && registry[key];
-        if (!factory) return null;
-        const inst = factory({
-          canvas: document.getElementById('gcv'),
-          ctx2d: document.getElementById('gcv').getContext('2d'),
-          hud: {
-            countEl: document.getElementById('gcount'),
-            bannerEl: document.getElementById('gbanner'),
-            msgEl: document.getElementById('gmsg'),
-            nextEl: document.getElementById('gnext'),
-            resetEl: document.getElementById('greset')
-          },
-          getLayout: () => LO,
-          getSize: () => ({ W, H }),
-          getDpr: () => DPR,
-          getSafe: () => SAFE,
-          images: IMGS,
-          gameConfig: GAME,
-          uiConfig: UI,
-          getLang: () => mode,
-          onNext: () => turn('next'),
-          onDirtyScreen: dropTex,
-          drawPageText: (ctx, p, r, opt) => drawPageText(ctx, p, r, { ...(opt || {}), forceShow: true })
-        });
-        mod = Object.assign(inst, { _key: key });
-        window.__ACTIVE_GAME_MOD = mod;
-      }
-      return mod;
-    }
-    function drawGameScreen(ctx, page) {
-      const mod = getGameModule(page);
-      if (mod && typeof mod.drawStaticBoard === 'function') { mod.drawStaticBoard(ctx, page); return; }
-      const cw = Math.min(W, 680);
-      drawPageText(ctx, page, { x: (W - cw) / 2, y: 0, w: cw, h: H }, { forceShow: true });
-    }
-    function forceGameHudVisible(isGamePage) {
-      const hudEl = document.getElementById('ghud')
-        || document.getElementById('gcount')?.closest('[id*="hud"], [class*="hud"]')
-        || document.getElementById('gcount')?.parentElement;
-      if (!hudEl) return;
-  
-      if (!isGamePage) {
-        hudEl.style.removeProperty('opacity');
-        hudEl.style.removeProperty('visibility');
-        hudEl.style.removeProperty('pointer-events');
-        return;
-      }
-  
-      const apply = () => {
-        hudEl.classList.remove('hidden', 'is-hidden', 'fade-out');
-        hudEl.style.setProperty('opacity', '1', 'important');
-        hudEl.style.setProperty('visibility', 'visible', 'important');
-        hudEl.style.setProperty('pointer-events', 'auto', 'important');
-      };
-      apply();
-      requestAnimationFrame(apply);
+    visualViewport?.addEventListener('resize', relayout);
+
+    /* ===== 7b. 미니게임 연결 (모듈은 games/*.js, window.BOOK_GAMES 에 등록) ===== */
+    function game() {
+      return GM ||= window.BOOK_GAMES[C.game.module]({
+        canvas: gcv, images: IMGS, gameConfig: GAME, ui: UI.game,
+        getView: () => ({ W, H, DPR, layout: LO, lang: mode, safe: SAFE }),
+        onNext: () => turn('next'), onDirtyScreen: dropTex,
+        drawPageText: (ctx, p, r, opt) => drawPageText(ctx, p, r, { ...(opt || {}), forceShow: true })
+      });
     }
     function enterGame(page) {
-      const mod = getGameModule(page);
       const wasOff = app.classList.contains('ui-off') || !showUI;
-      app.classList.remove('ui-off');
-      app.classList.add('game-live');
-      forceGameHudVisible(true);
-      if (mod && typeof mod.mount === 'function') mod.mount(cur, page);
-      if (mod && typeof mod.onLangChange === 'function') mod.onLangChange(mode);
+      app.classList.remove('ui-off'); app.classList.add('game-live');
+      game().mount(cur, page);
       if (wasOff) dropTex(cur);
     }
     function leaveGame() {
-      app.classList.remove('game-live');
-      forceGameHudVisible(false);
-      app.classList.toggle('ui-off', !showUI);
-      if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.unmount === 'function') window.__ACTIVE_GAME_MOD.unmount(cur);
+      app.classList.remove('game-live'); app.classList.toggle('ui-off', !showUI);
+      GM?.unmount(cur);
     }
-  
-    /* =====================================================================
-       8. BOOT  — load images, pre-warm full-book fonts, start
-       ===================================================================== */
-    function showMsg(s) { const m = document.getElementById('msg'); if (m) { m.style.display = 'flex'; m.textContent = s; } }
-    window.addEventListener('error', e => showMsg('뷰어를 불러오지 못했어요.\nSafari에서 링크로 다시 열어 주세요.\n(' + (e.message || '오류') + ')'));
-    window.addEventListener('unhandledrejection', e => showMsg('뷰어를 불러오지 못했어요.\n(' + ((e.reason && e.reason.message) || e.reason || '오류') + ')'));
-    if (UI.loading) { const m = document.getElementById('msg'); if (m) m.textContent = UI.loading; }
-    if (UI.coverLanguage) { const s = document.querySelector('.clang span'); if (s) s.textContent = UI.coverLanguage; }
-    if (BOOK.title && BOOK.title.en) document.title = fill(BOOK.title.en, 'en');
-    setMode('ko');
-  
+
+    /* ===== 8. 부팅 (이미지·전체 본문 폰트 로드 후 시작) ===== */
+    if (BOOK.title?.en) document.title = fill(BOOK.title.en, 'en');
+    setMode(C.defaultLang);
+
     const allText = [
-      BOOK.title && BOOK.title.ko,
-      BOOK.title && BOOK.title.en,
-      CH.ko, CH.en, CH.call,
-      ...Object.values(LABELS.ko || {}),
-      ...Object.values(LABELS.en || {}),
+      BOOK.title?.ko, BOOK.title?.en, NAME.ko, NAME.en, NAME.call,
+      ...Object.values(UI.labels?.ko || {}), ...Object.values(UI.labels?.en || {}),
       ...PAGES.map(p => (p.ko || '') + (p.en || ''))
     ].filter(Boolean).join('');
     const uniqueChars = [...new Set(allText.replace(/\s+/g, ''))].join('') || '가나다라마바사아자차카타파하';
-  
-    const keys = Object.keys(ASSET);
-    const imgsReady = Promise.all(keys.map(k => new Promise(r => { const im = new Image(); im.onload = () => { IMGS[k] = im; r(); }; im.onerror = () => r(); im.src = resolveAsset(ASSET[k]); })));
-    const fontReady = (document.fonts && document.fonts.load)
-      ? Promise.all([
-          document.fonts.load('400 20px "Gowun Batang"', uniqueChars),
-          document.fonts.load('600 24px "Gowun Batang"', uniqueChars),
-          document.fonts.load('700 24px "Gowun Batang"', uniqueChars),
-          document.fonts.ready
-        ]).catch(() => {})
+
+    const imgsReady = Promise.all(Object.entries(ASSET).map(([k, src]) => new Promise(r => {
+      const im = new Image(); im.onload = () => { IMGS[k] = im; r(); }; im.onerror = r; im.src = src;
+    })));
+    const fontReady = document.fonts?.load
+      ? Promise.all(['400 20px', '600 24px', '700 24px'].map(f => document.fonts.load(f + ' "' + TH.fontName + '"', uniqueChars)).concat(document.fonts.ready)).catch(() => {})
       : Promise.resolve();
-  
-    let fontRefreshTimer = null;
-    function refreshAfterFonts() {
-      if (fontRefreshTimer) clearTimeout(fontRefreshTimer);
-      fontRefreshTimer = setTimeout(() => {
+
+    function refreshFonts() {
+      clearTimeout(fontTimer);
+      fontTimer = setTimeout(() => {
         clearTex();
         if (!SCREENS.length || busy || drag) return;
-        const curScreen = SCREENS[cur];
-        if (curScreen && curScreen.kind === 'game') {
-          dropTex(cur);
-          if (window.__ACTIVE_GAME_MOD && typeof window.__ACTIVE_GAME_MOD.onLangChange === 'function') {
-            window.__ACTIVE_GAME_MOD.onLangChange(mode);
-          }
-        }
+        if (SCREENS[cur]?.kind === 'game') { dropTex(cur); GM?.refresh(); }
         renderStatic();
       }, 80);
     }
-  
-    if (document.fonts && document.fonts.addEventListener) {
-      document.fonts.addEventListener('loadingdone', refreshAfterFonts);
-    }
-  
-    imgsReady.then(() => { relayout(); });
+    document.fonts?.addEventListener?.('loadingdone', refreshFonts);
+
+    imgsReady.then(relayout);
     Promise.all([imgsReady, fontReady]).then(() => {
-      if (W && H) { relayout(); }
-      refreshAfterFonts();
+      if (W && H) relayout();
+      refreshFonts();
     });
-  };
+  }
+})();

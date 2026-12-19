@@ -1,20 +1,12 @@
 {
-  "id": "sol-ep01",
   "title": {
     "ko": "{n}의 치아마을 모험",
     "en": "{n}’s Tooth Town Adventure"
   },
-  "episode": "EP.01",
-  "languages": [
-    "ko",
-    "en"
-  ],
   "child": {
     "ko": "솔",
-    "en": "Sol",
-    "age": 3
+    "en": "Sol"
   },
-  "coverAspect": 0.75,
   "spreads": [
     {
       "id": "S1",
@@ -121,7 +113,6 @@
       "type": "endpaper",
       "label": "endpaper",
       "image": "ifc_img",
-      "placeholder": true,
       "ko": "{n:을/를} 위한 이야기",
       "en": "A story for {n}"
     },
@@ -297,7 +288,6 @@
       "type": "endpaper",
       "label": "endpaper2",
       "image": "ibc_img",
-      "placeholder": false,
       "ko": "",
       "en": ""
     },
@@ -306,7 +296,6 @@
       "type": "back",
       "label": "back",
       "image": "bc_img",
-      "placeholder": false,
       "ko": "",
       "en": ""
     }
@@ -453,8 +442,6 @@
     }
   },
   "ui": {
-    "loading": "책을 불러오는 중이에요…",
-    "coverLanguage": "언어 · Language",
     "labels": {
       "ko": {
         "cover": "표지",
